@@ -47,7 +47,7 @@ public class SupportInquiryService {
 
     @Transactional
     public Long send(Long userId, String replyEmail, String subject, String content, String appVersion, String platform, String category, String requestKey, java.util.List<org.springframework.web.multipart.MultipartFile> attachments) {
-        var user = users.findById(userId).filter(u -> !"DELETED".equals(u.getRole()))
+        var user = users.findProfileForUpdate(userId).filter(u -> !"DELETED".equals(u.getRole()))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "다시 로그인해 주세요."));
         String key = requestKey == null || requestKey.isBlank() ? java.util.UUID.randomUUID().toString() : text(requestKey, 80, "요청 번호");
         var previous = inquiries.findByUser_UserIdAndRequestKey(userId, key);

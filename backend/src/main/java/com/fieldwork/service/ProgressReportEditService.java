@@ -70,6 +70,9 @@ public class ProgressReportEditService {
 
     @Transactional
     public Map<String, Object> update(Long progressId, Long userId, Map<String, Object> body) {
+        Long taskId = progressRepository.taskIdForProgress(progressId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "보고서를 찾을 수 없습니다."));
+        taskService.getLockedById(taskId);
         TaskProgress progress = progressRepository.findLocked(progressId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "보고서를 찾을 수 없습니다."));
         ReportRetentionService.requireAvailable(progress);

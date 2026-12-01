@@ -10,8 +10,13 @@ import java.util.List;
 import java.util.Map;
 
 @Entity
-@Table(name = "task_progress")
+@Table(name = "task_progress", uniqueConstraints = @UniqueConstraint(name="uk_progress_creation_request",columnNames={"task_id","creation_request_key"}))
 public class TaskProgress {
+    @Column(name="creation_request_key", length=80) private String creationRequestKey;
+    @Column(name="creation_request_hash", length=64) private String creationRequestHash;
+    public String getCreationRequestHash() { return creationRequestHash; }
+    public void setCreationRequestKey(String key) { creationRequestKey=key; }
+    public void setCreationRequestHash(String hash) { creationRequestHash=hash; }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

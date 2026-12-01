@@ -25,7 +25,7 @@ public class FacilityRegistryService {
     private static String text(String value,int max,String label){if(value==null||value.isBlank()||value.trim().length()>max||value.indexOf('\0')>=0)throw err(400,label+"을(를) 확인해 주세요.");return value.trim();}
     @Transactional public Long submit(Long userId,Input input,MultipartFile photo,MultipartFile screenshot){
         if(input==null)throw err(400,"신청 내용을 확인해 주세요.");
-        User u=user(userId);String key=text(input.requestKey(),80,"요청 번호");var existing=applications.findByUser_UserIdAndRequestKey(userId,key);if(existing.isPresent())return existing.get().id;
+        User u=users.findProfileForUpdate(userId).filter(v->!"DELETED".equals(v.getRole())).orElseThrow(()->err(401,"다시 로그인해 주세요."));String key=text(input.requestKey(),80,"요청 번호");var existing=applications.findByUser_UserIdAndRequestKey(userId,key);if(existing.isPresent())return existing.get().id;
         if(!Boolean.TRUE.equals(input.consent()))throw err(400,"사진과 촬영 위치정보 수집·이용에 동의해 주세요.");
         String name=text(input.name(),100,"시설물 이름"),kind=text(input.kind(),40,"시설 종류"),location=Objects.toString(input.detailLocation(),"").trim();
         if(location.length()>300||location.indexOf('\0')>=0)throw err(400,"상세 위치는 300자 이내로 입력해 주세요.");

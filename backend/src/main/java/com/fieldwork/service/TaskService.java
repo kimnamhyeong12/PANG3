@@ -30,6 +30,13 @@ import java.util.stream.Collectors;
 @Service
 public class TaskService {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.fieldwork.repository.TaskTransferRequestRepository transferRequests;
+
+    private boolean pendingTransfer(Long taskId) {
+        return transferRequests != null && transferRequests.hasPendingTask(taskId);
+    }
+
     private final ProjectRepository projectRepository;
     private final ProjectTaskRepository projectTaskRepository;
     private final ProjectPlaceRepository projectPlaceRepository;
@@ -141,6 +148,14 @@ public class TaskService {
                 .orElseThrow(() -> new RuntimeException("Task not found: " + taskId));
     }
 
+    /** Acquire before reading ownership in a write transaction. */
+    public Task getLockedById(Long taskId) {
+        return taskRepository.findByIdForUpdate(taskId)
+                .orElseThrow(() -> new IllegalArgumentException("방문지를 찾을 수 없습니다."));
+    }
+
+    public void lockCreator(Long userId) { userRepository.findProfileForUpdate(userId).orElseThrow(); }
+
     @Transactional
     public Map<String, Object> createFromFrontendBody(Map<String, Object> body) {
         Task task = new Task();
@@ -150,6 +165,19 @@ public class TaskService {
             throw new RuntimeException("諛⑸Ц吏 ?앹꽦 ?ъ슜??ID媛 ?꾩슂?⑸땲??");
         }
 
+        String requestKey = RequestKeys.optional(body.get("requestKey"));
+        String requestHash = requestKey == null ? null : RequestKeys.bodyHash(body);
+        if (requestKey != null) {
+            lockCreator(createdByUserId);
+            Task previous = taskRepository.findByCreatedBy_UserIdAndCreationRequestKey(createdByUserId, requestKey).orElse(null);
+            if (previous != null) {
+                RequestKeys.same(previous.getCreationRequestHash(), requestHash);
+                // Revalidate membership before returning a result from an earlier request.
+                getGroupLocations(previous.getGroup().getGroupId(), createdByUserId);
+                return toFrontendMap(previous);
+            }
+        }
+        task.setCreationRequestKey(requestKey); task.setCreationRequestHash(requestHash);
         User creator = getUser(createdByUserId);
         task.setCreatedBy(creator);
         task.setCurrentAssignee(creator);
@@ -421,7 +449,7 @@ public class TaskService {
     @Transactional
     public Map<String, Object> deletePendingTask(Long taskId) {
 
-        Task task = taskRepository.findById(taskId).orElse(null);
+        Task task = taskRepository.findByIdForUpdate(taskId).orElse(null);
 
         /*
          * DB?먮뒗 ?대? ?녿뒗??
@@ -448,6 +476,11 @@ public class TaskService {
             throw new RuntimeException(
                     "誘몄쿂由?諛⑸Ц吏留???젣?????덉뒿?덈떎."
             );
+        }
+
+        if (pendingTransfer(taskId)) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                    "이관 요청 중인 방문지입니다. 요청을 취소하거나 거절한 뒤 삭제해 주세요.");
         }
 
         // ?대떦??諛곗젙 ??젣

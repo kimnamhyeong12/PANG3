@@ -257,6 +257,7 @@ class ReleaseAuthIntegrationTest {
     }
     MockHttpServletRequestBuilder postJson(String path, Object body) throws Exception {
         return post(path).with(request -> { request.setRemoteAddr(ip); return request; })
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType("application/json").content(json.writeValueAsString(body));
     }
     JsonNode login(User user) throws Exception {
@@ -429,6 +430,7 @@ class ReleaseAuthIntegrationTest {
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", bytes);
         var photo = new org.springframework.mock.web.MockMultipartFile("photo", "photo.png", "image/png", bytes.toByteArray());
         JsonNode created = json.readTree(mvc.perform(multipart("/api/locations/photos").file(photo)
+            .header("Idempotency-Key", UUID.randomUUID().toString())
             .param("createdByUserId", a.getUserId().toString()).param("groupId", group.getGroupId().toString())
             .param("name", "사진으로 등록한 방문지").param("lat", "35.1").param("lng", "129.0")
             .header("Authorization", bearer(login(a))))

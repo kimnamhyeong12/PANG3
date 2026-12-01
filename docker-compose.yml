@@ -11,7 +11,7 @@ services:
       - POSTGRES_DB=sahagu_fieldwork
       - POSTGRES_PASSWORD=${DB_PASSWORD}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - ./postgres_data:/var/lib/postgresql/data
 
@@ -24,7 +24,7 @@ services:
     depends_on:
       - db
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./backend/data:/app/data:ro
       # 보고서(hwpx)·현장 사진을 호스트에 보관해서 재배포로 컨테이너가 바뀌어도 남게 한다
@@ -36,6 +36,8 @@ services:
       - AWS_REGION=ap-northeast-2
       # Browser-safe JavaScript key supplied by the deployment repository variable.
       - KAKAO_JAVASCRIPT_KEY=${VITE_KAKAO_MAP_KEY:-}
+      # Server-only REST credential; alternatively configure kakao.rest-api-key in SSM.
+      - KAKAO_REST_API_KEY=${KAKAO_REST_API_KEY:-}
       # DB 접속 정보 (Spring Boot가 이 정보를 바탕으로 DB에 연결함)
       - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/sahagu_fieldwork
       - SPRING_DATASOURCE_USERNAME=sahagu_admin

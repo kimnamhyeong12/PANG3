@@ -29,6 +29,7 @@ public class TaskController {
     public Map<String, Object> createTask(@RequestBody Map<String, Object> body) {
         body.put("createdByUserId", CurrentUser.require(body.get("createdByUserId")));
         CurrentUser.require(body.get("userId"));
+        com.fieldwork.service.RequestKeys.attachRequired(body);
         return taskService.createFromFrontendBody(body);
     }
 

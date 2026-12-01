@@ -14,7 +14,8 @@ public class VisitOrderController {
             Map<String, Object> returnLocation, String pinnedKey, String transportMode,
             String cacheScope, Boolean guidanceStart) {}
     @PostMapping("/order")
-    public Map<String, Object> recommend(@RequestBody OrderRequest body, @RequestHeader(value="X-Kakao-Walk-Key",required=false) String walkingKey) {
+    public Map<String, Object> recommend(@RequestBody OrderRequest body) {
+        String walkingKey = null;
         return guard.call("order", body, walkingKey, () -> service.recommend(body.currentLocation(), body.locations(), body.returnLocation(), body.pinnedKey(),
                 body.transportMode() == null ? "car" : body.transportMode(), walkingKey,
                 com.fieldwork.security.CurrentUser.id(), body.cacheScope(), body.guidanceStart()==null || body.guidanceStart()));

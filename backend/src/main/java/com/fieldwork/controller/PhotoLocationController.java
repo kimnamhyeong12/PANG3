@@ -24,10 +24,12 @@ public class PhotoLocationController {
             @RequestParam("lng") Double lng,
             @RequestParam(value = "roadAddress", required = false) String roadAddress,
             @RequestParam(value = "task", required = false) String task,
+            @RequestParam(value = "requestKey", required = false) String requestKey,
             @RequestPart("photo") MultipartFile photo) throws Exception {
         Long userId = CurrentUser.require(createdByUserId);
         try {
-            return ResponseEntity.ok(service.create(userId, groupId, name, lat, lng, photo, roadAddress, task));
+            String key = com.fieldwork.service.RequestKeys.require(requestKey != null ? requestKey : com.fieldwork.service.RequestKeys.header());
+            return ResponseEntity.ok(service.create(userId, groupId, name, lat, lng, photo, roadAddress, task, key));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage() == null ? "사진과 GPS 정보를 확인해 주세요." : ex.getMessage()));
         }

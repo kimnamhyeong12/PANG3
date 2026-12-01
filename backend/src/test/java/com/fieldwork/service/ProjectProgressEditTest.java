@@ -56,6 +56,8 @@ class ProjectProgressEditTest {
         when(projectService.isLeader(eq(group), anyLong())).thenAnswer(call -> call.getArgument(1).equals(LEADER));
         when(projectService.authorName(any(), any())).thenReturn("작성자");
         when(repository.findLocked(5L)).thenReturn(Optional.of(progress));
+        when(repository.taskIdForProgress(5L)).thenReturn(Optional.of(20L));
+        when(taskService.getLockedById(20L)).thenReturn(task);
         when(repository.saveAndFlush(progress)).thenReturn(progress);
     }
 

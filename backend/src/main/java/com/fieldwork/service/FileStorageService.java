@@ -79,13 +79,21 @@ public class FileStorageService {
     }
 
     public void requireTaskFile(Long taskId, String path) {
-        if (path == null || path.isBlank()) return;
+        resolveTaskFile(taskId, path);
+    }
+
+    public String resolveTaskFile(Long taskId, String path) {
+        if (path == null || path.isBlank()) return null;
         try {
+            String prefix = "/api/files/" + taskId + "/";
+            if (path.startsWith(prefix) && path.substring(prefix.length()).matches("[A-Za-z0-9_.-]+"))
+                path = baseDir.resolve(taskId.toString()).resolve(path.substring(prefix.length())).toString();
             Path supplied = Paths.get(path).toAbsolutePath().normalize();
             Path directory = baseDir.resolve(taskId.toString()).toRealPath();
             if (!directory.startsWith(baseDir.toRealPath()) || !supplied.toRealPath().startsWith(directory) || !Files.isRegularFile(supplied)) {
                 throw new IOException("Outside task directory");
             }
+            return supplied.toString();
         } catch (IOException | java.nio.file.InvalidPathException ex) {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "이 업무에 저장된 사진만 사용할 수 있습니다.");
         }

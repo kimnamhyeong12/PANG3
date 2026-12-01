@@ -31,6 +31,11 @@ public class PhotoLocationService {
 
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> create(Long userId, Long groupId, String name, Double lat, Double lng, MultipartFile photo, String roadAddress, String task) throws Exception {
+        return create(userId, groupId, name, lat, lng, photo, roadAddress, task, null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> create(Long userId, Long groupId, String name, Double lat, Double lng, MultipartFile photo, String roadAddress, String task, String requestKey) throws Exception {
         if (userId == null || userId <= 0) throw new IllegalArgumentException("로그인 사용자 정보가 필요합니다.");
         if (groupId != null && groupId <= 0) throw new IllegalArgumentException("업무공간을 확인해 주세요.");
         String displayName = name == null ? "" : name.trim();
@@ -40,6 +45,10 @@ public class PhotoLocationService {
         if (photo == null || photo.isEmpty()) throw new IllegalArgumentException("사진 파일이 필요합니다.");
 
         Map<String, Object> body = new HashMap<>();
+        if (RequestKeys.optional(requestKey) != null) {
+            body.put("requestKey", requestKey);
+            body.put("photoHash", RequestKeys.digest(photo.getBytes()));
+        }
         body.put("createdByUserId", userId);
         if (groupId != null) body.put("groupId", groupId);
         body.put("detailAddress", displayName);
@@ -55,6 +64,14 @@ public class PhotoLocationService {
         if (!(id instanceof Number)) id = location.get("id");
         if (!(id instanceof Number taskNumber)) throw new IllegalStateException("방문지 등록 결과를 확인할 수 없습니다.");
         Long taskId = taskNumber.longValue();
+        if (requestKey != null) {
+            var existing = reports.findTopByTask_TaskIdOrderByCreatedAtDesc(taskId).orElse(null);
+            if (existing != null && existing.getFieldPhotos() != null && !existing.getFieldPhotos().isEmpty()) {
+                String path = existing.getFieldPhotos().get(0).get("path").toString();
+                return Map.of("taskId", taskId, "progressId", existing.getProgressId(), "name", displayName,
+                        "lat", lat, "lng", lng, "photoUrl", "/api/files/" + taskId + "/" + Path.of(path).getFileName());
+            }
+        }
         String savedPath = files.saveMultipart(taskId, "photo0", photo);
         if (savedPath == null) throw new IllegalArgumentException("사진 파일을 저장할 수 없습니다.");
         Path storedFile = Path.of(savedPath);

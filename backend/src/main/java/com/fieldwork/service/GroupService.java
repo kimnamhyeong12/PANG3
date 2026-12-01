@@ -135,6 +135,7 @@ public class GroupService {
             throw new RuntimeException("?ъ슜???뺣낫媛 ?놁뒿?덈떎.");
         }
 
+        userRepository.findProfileForUpdate(user.getUserId()).orElseThrow();
         WorkGroup personalGroup = workGroupRepository
                 .findFirstByLeaderAndPersonalTrue(user)
                 .orElseGet(() -> {
@@ -216,7 +217,8 @@ public class GroupService {
 
     @Transactional
     public Map<String, Object> leaveGroup(Long groupId, Long userId, String password) {
-        WorkGroup group = getGroup(groupId);
+        WorkGroup group = workGroupRepository.lockForJoin(groupId).orElseThrow(() ->
+                new IllegalArgumentException("그룹을 찾을 수 없습니다."));
         if (group.isPersonal()) {
             throw new IllegalArgumentException("개인 업무공간에서는 탈퇴할 수 없습니다.");
         }
@@ -269,8 +271,9 @@ public class GroupService {
 
     @Transactional
     public void leaveAllGroupsForDeletedUser(User user) {
-        for (GroupMember member : groupMemberRepository.findByUserOrderByJoinedAtDesc(user)) {
-            WorkGroup group = member.getGroup();
+        for (GroupMember member : groupMemberRepository.findByUserOrderByJoinedAtDesc(user).stream()
+                .sorted(java.util.Comparator.comparing(item -> item.getGroup().getGroupId())).toList()) {
+            WorkGroup group = workGroupRepository.lockForJoin(member.getGroup().getGroupId()).orElseThrow();
             if (group.isPersonal()) {
                 groupMemberRepository.delete(member);
                 group.setName("탈퇴한 사용자의 업무공간");
@@ -381,12 +384,18 @@ public class GroupService {
 
     @Transactional
     public Map<String, Object> acceptInvitation(Long invitationId, Long userId) {
-        GroupInvitation invitation = getInvitation(invitationId);
+        GroupInvitation invitation = lockedInvitation(invitationId);
         validateInvitationOwner(invitation, userId);
-        requirePending(invitation);
 
         WorkGroup group = invitation.getGroup();
         User invitee = invitation.getInvitee();
+
+        if (INVITE_ACCEPTED.equals(invitation.getStatus()) && groupMemberRepository.existsByGroupAndUser(group, invitee)) {
+            Map<String, Object> result = groupSummary(group, ROLE_MEMBER);
+            result.put("invitationId", invitation.getInvitationId());
+            return result;
+        }
+        requirePending(invitation);
 
         if (!groupMemberRepository.existsByGroupAndUser(group, invitee)) {
             GroupMember member = new GroupMember();
@@ -407,8 +416,9 @@ public class GroupService {
 
     @Transactional
     public Map<String, Object> rejectInvitation(Long invitationId, Long userId) {
-        GroupInvitation invitation = getInvitation(invitationId);
+        GroupInvitation invitation = lockedInvitation(invitationId);
         validateInvitationOwner(invitation, userId);
+        if (INVITE_REJECTED.equals(invitation.getStatus())) return invitationMap(invitation);
         requirePending(invitation);
 
         invitation.setStatus(INVITE_REJECTED);
@@ -419,198 +429,11 @@ public class GroupService {
         return result;
     }
 
-    @Transactional
-    public Map<String, Object> assignTask(
-            Long groupId,
-            Long taskId,
-            Long leaderUserId,
-            Long assigneeUserId) {
-        WorkGroup group = getGroup(groupId);
-        User leader = requireLeader(group, leaderUserId);
-        User assignee = getUser(assigneeUserId);
-
-        if (group.isPersonal() && !assignee.getUserId().equals(group.getLeader().getUserId())) {
-            throw new RuntimeException("1??洹몃９???대떦?먮뒗 蹂몄씤留??좏깮?????덉뒿?덈떎.");
-        }
-
-        if (!groupMemberRepository.existsByGroupAndUser(group, assignee)) {
-            throw new RuntimeException("?대떦?먮뒗 ?대떦 洹몃９??硫ㅻ쾭?ъ빞 ?⑸땲??");
-        }
-
-        Task task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new RuntimeException("諛⑸Ц吏瑜?李얠쓣 ???놁뒿?덈떎."));
-
-        if (task.getGroup() != null
-                && !task.getGroup().getGroupId().equals(group.getGroupId())) {
-            throw new RuntimeException("?ㅻⅨ 洹몃９??諛⑸Ц吏??諛곗젙?????놁뒿?덈떎.");
-        }
-
-        if (task.getGroup() == null
-                && task.getCreatedBy() != null
-                && !task.getCreatedBy().getUserId().equals(leader.getUserId())) {
-            throw new RuntimeException("?ㅻⅨ ?ъ슜?먯쓽 媛쒖씤 諛⑸Ц吏??諛곗젙?????놁뒿?덈떎.");
-        }
-
-        if (task.getGroup() == null) {
-            task.setGroup(group);
-        }
-
-        if (task.getCreatedBy() == null) {
-            task.setCreatedBy(leader);
-        }
-
-        taskRepository.save(task);
-
-        LocationAssignment existingAssignment = locationAssignmentRepository
-                .findByGroupAndTask(group, task)
-                .orElse(null);
-
-        User previousAssignee =
-                existingAssignment != null
-                        ? existingAssignment.getAssignee()
-                        : null;
-
-        LocationAssignment assignment =
-                existingAssignment != null
-                        ? existingAssignment
-                        : new LocationAssignment();
-
-        assignment.setGroup(group);
-        assignment.setTask(task);
-        assignment.setAssignee(assignee);
-        assignment.setAssignedBy(leader);
-
-        LocationAssignment saved = locationAssignmentRepository.save(assignment);
-
-        boolean isNewAssignment = previousAssignee == null;
-        boolean assigneeChanged =
-                previousAssignee != null
-                        && !previousAssignee.getUserId()
-                        .equals(assignee.getUserId());
-
-        if (isNewAssignment) {
-            Map<String, Object> data = new LinkedHashMap<>();
-            data.put("type", PushNotificationService.TYPE_TASK_ASSIGNED);
-            data.put("taskId", task.getTaskId());
-            data.put("groupId", group.getGroupId());
-
-            pushNotificationService.sendToUserAfterCommit(
-                    assignee.getUserId(),
-                    "새 업무가 배정되었습니다",
-                    taskDisplayName(task) + " 업무가 배정되었습니다.",
-                    data
-            );
-        } else if (assigneeChanged) {
-            Map<String, Object> oldAssigneeData = new LinkedHashMap<>();
-            oldAssigneeData.put(
-                    "type",
-                    PushNotificationService.TYPE_ASSIGNEE_CHANGED
-            );
-            oldAssigneeData.put("taskId", task.getTaskId());
-            oldAssigneeData.put("groupId", group.getGroupId());
-
-            pushNotificationService.sendToUserAfterCommit(
-                    previousAssignee.getUserId(),
-                    "담당 업무가 변경되었습니다",
-                    taskDisplayName(task)
-                            + " 업무의 담당자가 변경되었습니다.",
-                    oldAssigneeData
-            );
-
-            Map<String, Object> newAssigneeData = new LinkedHashMap<>();
-            newAssigneeData.put(
-                    "type",
-                    PushNotificationService.TYPE_ASSIGNEE_CHANGED
-            );
-            newAssigneeData.put("taskId", task.getTaskId());
-            newAssigneeData.put("groupId", group.getGroupId());
-
-            pushNotificationService.sendToUserAfterCommit(
-                    assignee.getUserId(),
-                    "담당 업무가 변경되었습니다",
-                    taskDisplayName(task)
-                            + " 업무가 새로 배정되었습니다.",
-                    newAssigneeData
-            );
-        }
-
-        Map<String, Object> result = assignmentMap(saved);
-        result.put("message", "?대떦?먭? 吏?뺣릺?덉뒿?덈떎.");
-
-        return result;
-    }
-
-    @Transactional
-    public List<Map<String, Object>> assignTasksBulk(
-            Long groupId,
-            List<Long> taskIds,
-            Long leaderUserId,
-            Long assigneeUserId) {
-        if (taskIds == null || taskIds.isEmpty()) {
-            throw new RuntimeException("諛곗젙??諛⑸Ц吏媛 ?놁뒿?덈떎.");
-        }
-
-        List<Map<String, Object>> result = new ArrayList<>();
-
-        for (Long taskId : taskIds) {
-            Map<String, Object> assigned = assignTask(
-                    groupId,
-                    taskId,
-                    leaderUserId,
-                    assigneeUserId);
-
-            result.add(assigned);
-        }
-
-        return result;
-    }
-
-    @Transactional
-    public Map<String, Object> unassignTask(
-            Long groupId,
-            Long taskId,
-            Long leaderUserId) {
-        WorkGroup group = getGroup(groupId);
-        requireLeader(group, leaderUserId);
-
-        if (group.isPersonal()) {
-            throw new RuntimeException("1??洹몃９??蹂몄씤 ?대떦 諛곗젙? ?댁젣?????놁뒿?덈떎.");
-        }
-
-        Task task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new RuntimeException("諛⑸Ц吏瑜?李얠쓣 ???놁뒿?덈떎."));
-
-        LocationAssignment assignment = locationAssignmentRepository
-                .findByGroupAndTask(group, task)
-                .orElseThrow(() -> new RuntimeException("吏?뺣맂 ?대떦?먭? ?놁뒿?덈떎."));
-
-        User previousAssignee = assignment.getAssignee();
-
-        locationAssignmentRepository.delete(assignment);
-
-        if (previousAssignee != null) {
-            Map<String, Object> data = new LinkedHashMap<>();
-            data.put(
-                    "type",
-                    PushNotificationService.TYPE_ASSIGNEE_CHANGED
-            );
-            data.put("taskId", task.getTaskId());
-            data.put("groupId", group.getGroupId());
-
-            pushNotificationService.sendToUserAfterCommit(
-                    previousAssignee.getUserId(),
-                    "담당 업무가 변경되었습니다",
-                    taskDisplayName(task)
-                            + " 업무의 담당이 해제되었습니다.",
-                    data
-            );
-        }
-
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("message", "?대떦??諛곗젙???댁젣?덉뒿?덈떎.");
-        result.put("groupId", groupId);
-        result.put("taskId", taskId);
-        return result;
+    private GroupInvitation lockedInvitation(Long invitationId) {
+        Long groupId = groupInvitationRepository.groupIdForInvitation(invitationId)
+                .orElseThrow(() -> new IllegalArgumentException("초대를 찾을 수 없습니다."));
+        workGroupRepository.lockForJoin(groupId).orElseThrow();
+        return getInvitation(invitationId);
     }
 
     @Transactional

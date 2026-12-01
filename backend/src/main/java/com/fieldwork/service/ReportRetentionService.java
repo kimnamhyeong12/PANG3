@@ -23,8 +23,11 @@ public class ReportRetentionService {
     private final TransactionTemplate transactions;
     private final Path uploads;
     private final Path output;
-    public ReportRetentionService(TaskProgressRepository repository, PlatformTransactionManager manager, FieldworkProperties properties) {
+    private final com.fieldwork.repository.CompiledReportRepository compiledReports;
+    public ReportRetentionService(TaskProgressRepository repository, PlatformTransactionManager manager, FieldworkProperties properties,
+            com.fieldwork.repository.CompiledReportRepository compiledReports) {
         this.repository = repository;
+        this.compiledReports = compiledReports;
         transactions = new TransactionTemplate(manager);
         uploads = ProjectPaths.resolve(properties.getUpload().getBaseDir()).toAbsolutePath().normalize();
         output = ProjectPaths.resolve(properties.getAi().getOutputDir()).toAbsolutePath().normalize();
@@ -81,7 +84,18 @@ public class ReportRetentionService {
         repository.findAll().forEach(report -> references(report).forEach(value -> {
             Path path = safePath(value); if (path != null) paths.add(path);
         }));
+        compiledReports.findByStatus("FINAL").forEach(report -> retainSnapshot(report.getSnapshotJson(), paths));
         return paths;
+    }
+
+    /** Immutable snapshot URLs keep their source assets alive until the FINAL report is deleted. */
+    private void retainSnapshot(Object value, Set<Path> paths) {
+        if (value instanceof Map<?, ?> map) map.values().forEach(item -> retainSnapshot(item, paths));
+        else if (value instanceof Iterable<?> list) list.forEach(item -> retainSnapshot(item, paths));
+        else if (value instanceof String url && url.matches("/api/files/[0-9]+/[A-Za-z0-9_.-]+")) {
+            Path file = safePath(uploads.resolve(url.substring("/api/files/".length())).toString());
+            if (file != null) paths.add(file);
+        }
     }
     static List<String> references(TaskProgress report) {
         List<String> paths = new ArrayList<>();
@@ -115,7 +129,11 @@ public class ReportRetentionService {
     private void sweep(Path root, Set<Path> retained, Duration age) {
         if (!Files.isDirectory(root) || Files.isSymbolicLink(root)) return;
         try (var files = Files.walk(root)) {
-            files.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) && old(path, age))
+            files.filter(path -> {
+                Path relative = root.relativize(path);
+                // Support/facility evidence has its own lifecycle; it is not a report attachment.
+                return !root.equals(uploads) || relative.getNameCount() <= 1 || relative.getName(0).toString().matches("[0-9]+");
+            }).filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) && old(path, age))
                 .forEach(path -> deleteUnreferenced(path.toString(), retained));
         } catch (Exception error) { log.warn("Report cache cleanup failed: {}", root, error); }
     }

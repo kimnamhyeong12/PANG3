@@ -3,19 +3,41 @@ name: Sahagu Project CI/CD (Secure)
 on:
   push:
     branches: [ "main" ]
+  workflow_dispatch:
+  pull_request:
+    branches: [ "main" ]
 
 concurrency:
   group: production-main
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Backend tests
+        working-directory: backend
+        run: mvn -B test
+
   build-and-push:
+    needs: verify
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       api_changed: ${{ steps.changes.outputs.api_changed }}
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v3
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 2
 
@@ -25,7 +47,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           changed=true
-          if [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
             if git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BEFORE"; then
               if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- backend ai docker-compose.yml docker-compose.ai.yml tools/build_report_runtime.py frontend/utils/reportMapPlan.js; then
                 changed=false
@@ -36,14 +58,14 @@ jobs:
 
       - name: Login to Docker Hub
         if: steps.changes.outputs.api_changed == 'true'
-        uses: docker/login-action@v2
+        uses: docker/login-action@5e57cd118135c172c3672efd75eb46360885c0ef # v3.6.0
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Build and Push Docker Image
         if: steps.changes.outputs.api_changed == 'true'
-        uses: docker/build-push-action@v4
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
         with:
           context: .
           file: ./backend/Dockerfile
@@ -52,11 +74,12 @@ jobs:
           tags: ${{ secrets.DOCKER_USERNAME }}/sahagu-api:latest
 
   deploy:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip deploy]')
     needs: build-and-push
     runs-on: ubuntu-latest
     steps:
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v2
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -86,7 +109,7 @@ jobs:
             --cidr ${{ steps.ip.outputs.ipv4 }}/32
 
       - name: Deploy to EC2 via SSH
-        uses: appleboy/ssh-action@master
+        uses: appleboy/ssh-action@2ead5e36573f08b82fbfce1504f1a4b05a647c6f # v1.2.2
         env:
           VITE_KAKAO_MAP_KEY: ${{ vars.VITE_KAKAO_MAP_KEY }}
           DEPLOY_API: ${{ needs.build-and-push.outputs.api_changed }}
@@ -117,6 +140,10 @@ jobs:
               echo "Server web lockfile backed up to $backup_dir before deployment"
             fi
             git fetch origin main
+            # A previous commit may intentionally skip deployment. Compare the actual deployed checkout too.
+            if ! git diff --quiet HEAD origin/main -- backend ai docker-compose.yml docker-compose.ai.yml tools/build_report_runtime.py frontend/utils/reportMapPlan.js; then
+              DEPLOY_API=true
+            fi
             if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
               git branch "deploy-backup-${{ github.run_id }}" HEAD
               git reset --hard origin/main
@@ -133,6 +160,9 @@ jobs:
                 pull_attempt=$((pull_attempt + 1))
                 sleep 10
               done
+              # Writable mounts must match the non-root application UID.
+              sudo install -d -o 10001 -g 10001 ai/uploads ai/output
+              sudo chown -R 10001:10001 ai/uploads ai/output
               docker compose up -d
             else
               echo "Web-only deployment: keeping the running API container unchanged"

@@ -31,6 +31,8 @@ public class ProjectPlaceService {
  private boolean complete(Task t) { return Set.of("complete","completed","done").contains(Objects.toString(t.getTaskStatus(),"").toLowerCase()); }
  @Transactional
  public Map<String,Object> register(Long id, Long userId, Map<String,Object> body) {
+  taskService.lockCreator(userId);
+  String batchKey=RequestKeys.optional(body.get("requestKey"));
   Project project=projects.loadProject(id); projects.requireMember(project.getGroup(),userId);
   if (!"ACTIVE".equals(project.getStatus())) throw new ResponseStatusException(HttpStatus.CONFLICT,"보관된 프로젝트입니다.");
   projectRepository.lockById(id).orElseThrow();
@@ -44,6 +46,7 @@ public class ProjectPlaceService {
    ProjectPlace p=byId.get(placeId);
    if (!Boolean.TRUE.equals(body.get("allowActive")) && tasks.findByProjectPlaceId(placeId).stream().anyMatch(t -> !complete(t))) { skipped.add(placeId); continue; }
    Map<String,Object> input=new HashMap<>(); input.put("projectId",id); input.put("projectPlaceId",placeId); input.put("groupId",project.getGroup().getGroupId()); input.put("userId",userId);
+   if(batchKey!=null) input.put("requestKey",RequestKeys.digest((batchKey+":"+placeId).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
    input.put("detailAddress",p.getName()); input.put("roadAddress",p.getRoadAddress()); input.put("lat",p.getLat()); input.put("lng",p.getLng()); input.put("task",p.getCategory());
    input.put("sido",p.getSido()); input.put("sigungu",p.getSigungu()); input.put("adminDong",p.getAdminDong()); input.put("status","pending");
    created.add(taskService.createFromFrontendBody(input));

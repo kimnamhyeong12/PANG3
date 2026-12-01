@@ -42,12 +42,15 @@ public class TaskProgressController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> saveProgressMultipart(MultipartHttpServletRequest request) throws Exception {
         CurrentUser.require(request.getParameter("userId"));
+        if (request.getParameter("progressId") == null) com.fieldwork.service.RequestKeys.require(
+                request.getParameter("requestKey") != null ? request.getParameter("requestKey") : request.getHeader("Idempotency-Key"));
         return taskProgressService.saveFromMultipart(request);
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public Map<String, Object> saveProgressJson(@RequestBody Map<String, Object> body) throws Exception {
         body.put("userId", CurrentUser.require(body.get("userId")));
+        if (body.get("progressId") == null) com.fieldwork.service.RequestKeys.attachRequired(body);
         return taskProgressService.saveFromJson(body);
     }
 

@@ -50,7 +50,7 @@ class ReportRetentionServiceTest {
         when(manager.getTransaction(any())).thenAnswer(call->new SimpleTransactionStatus());
         FieldworkProperties properties=new FieldworkProperties();
         properties.getUpload().setBaseDir(uploads.toString()); properties.getAi().setOutputDir(output.toString());
-        new ReportRetentionService(repository,manager,properties).cleanup();
+        new ReportRetentionService(repository,manager,properties,mock(com.fieldwork.repository.CompiledReportRepository.class)).cleanup();
         assertEquals(Set.of(2L),records.keySet()); assertTrue(Files.exists(shared));
         assertFalse(Files.exists(expiredPhoto)); assertTrue(Files.exists(outside));
         assertFalse(Files.exists(cache)); assertNull(current.getReportFilePath());

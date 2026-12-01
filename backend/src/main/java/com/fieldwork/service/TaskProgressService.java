@@ -43,11 +43,18 @@ public class TaskProgressService {
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> saveFromMultipart(MultipartHttpServletRequest request) throws Exception {
         Long taskId = Long.valueOf(request.getParameter("taskId"));
-        Task task = taskService.getById(taskId);
         Long performerId = parseLong(request.getParameter("userId"));
+        taskService.lockCreator(performerId);
+        Task task = taskService.getLockedById(taskId);
         validateEditor(task, performerId);
 
+        String creationKey = request.getParameter("progressId") == null ? RequestKeys.optional(
+                request.getParameter("requestKey") != null ? request.getParameter("requestKey") : request.getHeader("Idempotency-Key")) : null;
+        String creationHash = creationKey == null ? null : RequestKeys.multipartHash(request);
+        TaskProgress replay = replay(task, creationKey, creationHash);
+        if (replay != null) return toResponseMap(replay, task);
         TaskProgress progress = editableProgress(task, parseLong(request.getParameter("progressId")));
+        if (creationKey != null) { progress.setCreationRequestKey(creationKey); progress.setCreationRequestHash(creationHash); }
         validateRevision(progress, request.getParameter("expectedRevision"));
         List<Map<String, Object>> previousPhotos = progress.getFieldPhotos();
         progress.setTask(task);
@@ -88,6 +95,10 @@ public class TaskProgressService {
         String slots = request.getParameter("photoSlots");
         if (slots != null) {
             List<Map<String, Object>> manifest = objectMapper.readValue(slots, new TypeReference<List<Map<String, Object>>>() {});
+            for (Map<String,Object> slot : manifest) {
+                if ("keep".equals(slot.get("action")) && slot.get("path") != null && slot.get("path").toString().startsWith("/api/files/"))
+                    slot.put("path", fileStorageService.resolveTaskFile(taskId, slot.get("path").toString()));
+            }
             fieldPhotos = PhotoSlots.merge(manifest, previousPhotos, fieldPhotos);
         }
         progress.setFieldPhotos(fieldPhotos);
@@ -102,11 +113,17 @@ public class TaskProgressService {
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> saveFromJson(Map<String, Object> body) throws Exception {
         Long taskId = Long.valueOf(body.get("taskId").toString());
-        Task task = taskService.getById(taskId);
         Long performerId = parseLong(body.get("userId") == null ? null : body.get("userId").toString());
+        taskService.lockCreator(performerId);
+        Task task = taskService.getLockedById(taskId);
         validateEditor(task, performerId);
 
+        String creationKey = body.get("progressId") == null ? RequestKeys.optional(body.get("requestKey")) : null;
+        String creationHash = creationKey == null ? null : RequestKeys.bodyHash(body);
+        TaskProgress replay = replay(task, creationKey, creationHash);
+        if (replay != null) return toResponseMap(replay, task);
         TaskProgress progress = editableProgress(task, parseLong(str(body.get("progressId"))));
+        if (creationKey != null) { progress.setCreationRequestKey(creationKey); progress.setCreationRequestHash(creationHash); }
         validateRevision(progress, str(body.get("expectedRevision")));
         progress.setTask(task);
         if (progress.getProgressId() == null) progress.setPerformedByUserId(performerId);
@@ -122,8 +139,7 @@ public class TaskProgressService {
 
         Object mapObj = body.get("locationMapImage");
         if (mapObj != null) {
-            fileStorageService.requireTaskFile(taskId, mapObj.toString());
-            progress.setLocationMapImage(mapObj.toString());
+            progress.setLocationMapImage(fileStorageService.resolveTaskFile(taskId, mapObj.toString()));
         }
 
         List<Map<String, Object>> normalizedPhotos = new ArrayList<>();
@@ -135,8 +151,7 @@ public class TaskProgressService {
                     Map<String, Object> normalized = new HashMap<>();
                     Object uri = photoMap.get("uri");
                     Object path = photoMap.get("path");
-                    fileStorageService.requireTaskFile(taskId, path != null ? path.toString() : (uri == null ? null : uri.toString()));
-                    normalized.put("path", path != null ? path.toString() : (uri != null ? uri.toString() : null));
+                    normalized.put("path", fileStorageService.resolveTaskFile(taskId, path != null ? path.toString() : (uri == null ? null : uri.toString())));
                     normalized.put("comment", photoMap.get("comment"));
                     normalized.put("performedByUserId", performerId);
                     normalizedPhotos.add(normalized);
@@ -155,8 +170,8 @@ public class TaskProgressService {
 
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> updatePosition(Long taskId, Long userId, Map<String, Object> body, MultipartFile mapImage) throws Exception {
+        Task task = taskService.getLockedById(taskId);
         taskService.requireEditor(taskId, userId);
-        Task task = taskService.getById(taskId);
         Double lat = parseDoubleObj(body.get("latitude")), lng = parseDoubleObj(body.get("longitude"));
         if (lat == null || lng == null || !Double.isFinite(lat) || !Double.isFinite(lng)
                 || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new IllegalArgumentException("위치를 확인해 주세요.");
@@ -210,6 +225,16 @@ public class TaskProgressService {
             throw new IllegalArgumentException("방문지와 보고서가 일치하지 않습니다.");
         }
         return progress;
+    }
+
+    private TaskProgress replay(Task task, String key, String hash) {
+        if (key == null) return null;
+        TaskProgress previous = taskProgressRepository.findByTask_TaskIdAndCreationRequestKey(task.getTaskId(), key).orElse(null);
+        if (previous != null) {
+            RequestKeys.same(previous.getCreationRequestHash(), hash);
+            ReportRetentionService.requireAvailable(previous);
+        }
+        return previous;
     }
 
     private void validateRevision(TaskProgress progress, String expected) {
@@ -268,9 +293,9 @@ public class TaskProgressService {
         Prepared snapshot = transactions.execute(status -> {
             TaskProgress progress = getById(progressId);
             validateReader(progress.getTask(), userId); validateDownloadable(progress);
-            return new Prepared(toResponseMap(progress, progress.getTask()), aiReportService.buildPayload(progress.getTask(), progress));
+            return new Prepared(toResponseMap(progress, progress.getTask()), aiReportService.buildPayload(progress.getTask(), progress), progress.getReportFilePath());
         });
-        String existing = (String) snapshot.response.get("reportFilePath");
+        String existing = snapshot.filePath;
         if (fileStorageService.exists(existing)) return snapshot.response;
         Map<String, Object> result;
         try { result = aiReportService.generatePayload(snapshot.payload, userId); }
@@ -288,7 +313,7 @@ public class TaskProgressService {
             return toResponseMap(progress, progress.getTask());
         });
     }
-    private record Prepared(Map<String, Object> response, Map<String, Object> payload) {}
+    private record Prepared(Map<String, Object> response, Map<String, Object> payload, String filePath) {}
     private static void validateText(TaskProgress progress) {
         if (progress.getFieldMemo() != null && progress.getFieldMemo().length() > 10000
                 || progress.getMainComment() != null && progress.getMainComment().length() > 10000
@@ -383,7 +408,6 @@ public class TaskProgressService {
         result.put("completedAt", progress.getCompletedAt() != null ? progress.getCompletedAt()
                 : "complete".equalsIgnoreCase(progress.getProgressStatus()) && isCurrentRecord(task, progress) ? task.getCompletedAt() : null);
         result.put("aiRefinedContent", progress.getAiRefinedContent());
-        result.put("reportFilePath", progress.getReportFilePath());
         result.put("createdAt", progress.getCreatedAt());
 
         result.put("detailAddress", task.getDetailAddress());
@@ -458,8 +482,10 @@ public class TaskProgressService {
         for (Map<String, Object> photo : photos) {
             Map<String, Object> item = new HashMap<>(photo);
             Object path = photo.get("path");
+            if (path == null) path = photo.get("uri");
             if (path != null) {
                 item.put("uri", toPublicFileUrl(taskId, path.toString()));
+                item.put("path", toPublicFileUrl(taskId, path.toString()));
             }
             result.add(item);
         }

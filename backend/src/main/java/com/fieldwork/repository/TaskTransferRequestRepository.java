@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface TaskTransferRequestRepository extends JpaRepository<TaskTransferRequest, Long> {
+    @Query("select (count(r) > 0) from TaskTransferRequest r join r.taskIds t where t = :taskId and r.status = 'PENDING'")
+    boolean hasPendingTask(@Param("taskId") Long taskId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select request from TaskTransferRequest request where request.id = :requestId")
     Optional<TaskTransferRequest> findByIdForUpdate(@Param("requestId") Long requestId);

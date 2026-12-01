@@ -11,6 +11,8 @@ import java.util.List;
 @Repository
 public interface GroupInvitationRepository
         extends JpaRepository<GroupInvitation, Long> {
+    @org.springframework.data.jpa.repository.Query("select i.group.groupId from GroupInvitation i where i.invitationId = :id")
+    java.util.Optional<Long> groupIdForInvitation(@org.springframework.data.repository.query.Param("id") Long id);
 
     List<GroupInvitation> findByInviteeAndStatusOrderByCreatedAtDesc(
             User invitee,

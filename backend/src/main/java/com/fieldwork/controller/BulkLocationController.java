@@ -20,7 +20,9 @@ public class BulkLocationController {
     public ResponseEntity<Map<String, Object>> upload(@RequestBody BulkLocationRequest request) {
         try {
             com.fieldwork.security.CurrentUser.require(request.createdByUserId());
-            return ResponseEntity.ok(bulkLocationService.importLocations(request));
+            var keyed = new BulkLocationRequest(request.createdByUserId(), request.groupId(), request.locations(),
+                    com.fieldwork.service.RequestKeys.require(request.requestKey() != null ? request.requestKey() : com.fieldwork.service.RequestKeys.header()));
+            return ResponseEntity.ok(bulkLocationService.importLocations(keyed));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
         }

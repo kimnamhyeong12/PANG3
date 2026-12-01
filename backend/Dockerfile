@@ -18,7 +18,7 @@ RUN mvn -B dependency:go-offline
 
 COPY backend/src ./src
 COPY --from=report-runtime /source/backend/src/main/resources/static/report-runtime/ ./src/main/resources/static/report-runtime/
-RUN mvn -B clean package -DskipTests
+RUN mvn -B clean package
 
 # 2) Runtime: Java + Python AI engine in the SAME container.
 # This removes the fragile /app/ai/venv/bin/python host-path dependency.
@@ -39,7 +39,10 @@ COPY ai/compiled_report.py /app/ai/compiled_report.py
 COPY ai/hwpx_images.py /app/ai/hwpx_images.py
 COPY ai/create_template.py /app/ai/create_template.py
 COPY ai/templates /app/ai/templates
-RUN mkdir -p /app/ai/uploads /app/ai/output
+RUN groupadd --gid 10001 appuser \
+    && useradd --uid 10001 --gid 10001 --create-home appuser \
+    && mkdir -p /app/ai/uploads /app/ai/output \
+    && chown -R 10001:10001 /app/ai/uploads /app/ai/output
 
 COPY --from=build /build/backend/target/*.jar /app/app.jar
 
@@ -49,4 +52,5 @@ ENV FIELDWORK_AI_PYTHON_PATH=/usr/local/bin/python \
     FIELDWORK_UPLOAD_BASE_DIR=/app/ai/uploads
 
 EXPOSE 8080
+USER 10001:10001
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

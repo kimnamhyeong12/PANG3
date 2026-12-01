@@ -58,6 +58,7 @@ public class LocationController {
 
         body.put("createdByUserId", CurrentUser.require(body.get("createdByUserId")));
         CurrentUser.require(body.get("userId"));
+        com.fieldwork.service.RequestKeys.attachRequired(body);
         return taskService.createFromFrontendBody(body);
     }
 

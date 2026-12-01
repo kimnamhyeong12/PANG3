@@ -15,8 +15,17 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "task")
+@Table(name = "task", uniqueConstraints = @jakarta.persistence.UniqueConstraint(name="uk_task_creation_request", columnNames={"created_by_user_id","creation_request_key"}))
 public class Task {
+    @Column(name="creation_request_key", length=80) private String creationRequestKey;
+    @Column(name="creation_request_hash", length=64) private String creationRequestHash;
+    public String getCreationRequestHash() { return creationRequestHash; }
+    public void setCreationRequestKey(String key) { creationRequestKey=key; }
+    public void setCreationRequestHash(String hash) { creationRequestHash=hash; }
+
+    @jakarta.persistence.Version
+    @Column(nullable = false, columnDefinition = "bigint default 0")
+    private long version;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

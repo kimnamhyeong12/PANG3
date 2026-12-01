@@ -36,6 +36,7 @@ public class SecurityConfig {
             .addFilterBefore(new com.fieldwork.security.BearerAuthenticationFilter(sessions), org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(new com.fieldwork.security.AuthRateLimitFilter(), com.fieldwork.security.BearerAuthenticationFilter.class)
             .addFilterAfter(new com.fieldwork.security.AccountRateLimitFilter(), com.fieldwork.security.BearerAuthenticationFilter.class)
+            .addFilterAfter(new com.fieldwork.security.ApiRateLimitFilter(), com.fieldwork.security.AccountRateLimitFilter.class)
             .exceptionHandling(errors -> errors
                 .authenticationEntryPoint((request, response, error) -> {
                     response.setStatus(401); response.setContentType("application/json;charset=UTF-8");

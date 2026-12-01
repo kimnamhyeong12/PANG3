@@ -29,7 +29,7 @@ class SupportInquiryServiceTest {
         users=mock(UserRepository.class); sender=mock(JavaMailSender.class); provider=mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(sender);
         User user=new User(); user.setLoginId("tester"); user.setRole("USER");
-        when(users.findById(10L)).thenReturn(Optional.of(user));
+        when(users.findProfileForUpdate(10L)).thenReturn(Optional.of(user));
         inquiries=mock(SupportInquiryRepository.class); events=mock(ApplicationEventPublisher.class);
         when(inquiries.saveAndFlush(any())).thenAnswer(call -> { SupportInquiry i=call.getArgument(0); i.id=100L; return i; });
         files=mock(SupportAttachmentService.class);
@@ -72,7 +72,7 @@ class SupportInquiryServiceTest {
         verify(sender,times(5)).send(any(SimpleMailMessage.class));
     }
     @Test void rejectsMissingOrDeletedAccounts() {
-        when(users.findById(10L)).thenReturn(Optional.empty());
+        when(users.findProfileForUpdate(10L)).thenReturn(Optional.empty());
         assertEquals(401,assertThrows(ResponseStatusException.class,this::send).getStatusCode().value());
         verifyNoInteractions(sender);
     }

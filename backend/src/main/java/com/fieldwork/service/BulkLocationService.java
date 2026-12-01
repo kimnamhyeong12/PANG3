@@ -34,6 +34,13 @@ public class BulkLocationService {
         }
 
         int saved = 0;
+        String batchKey = RequestKeys.optional(request.requestKey());
+        java.util.Set<Integer> rowNumbers = new java.util.HashSet<>();
+        for (int i = 0; i < request.locations().size(); i++) {
+            var row = request.locations().get(i);
+            int number = row != null && row.rowNumber() != null ? row.rowNumber() : i + 1;
+            if (!rowNumbers.add(number)) throw new IllegalArgumentException("행 번호는 중복될 수 없습니다.");
+        }
         List<Map<String, Object>> failures = new ArrayList<>();
         List<Long> savedTaskIds = new ArrayList<>();
 
@@ -64,6 +71,7 @@ public class BulkLocationService {
                 }
 
                 Map<String, Object> body = new HashMap<>();
+                if (batchKey != null) body.put("requestKey", RequestKeys.rowKey(batchKey, rowNumber));
                 body.put("createdByUserId", request.createdByUserId());
                 if (request.groupId() != null) body.put("groupId", request.groupId());
                 body.put("roadAddress", roadAddress);

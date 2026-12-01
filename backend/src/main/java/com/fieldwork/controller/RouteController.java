@@ -27,9 +27,8 @@ public class RouteController {
 
 
     @PostMapping("/optimize")
-    public Map<String, Object> optimizeRoute(@RequestBody Map<String, Object> body, @RequestHeader(value = "X-Kakao-Walk-Key", required = false) String walkingKey) {
-        System.out.println("=== /api/routes/optimize 호출됨 ===");
-        System.out.println(body);
+    public Map<String, Object> optimizeRoute(@RequestBody Map<String, Object> body) {
+        String walkingKey = null;
 
         List<Map<String, Object>> locations =
                 (List<Map<String, Object>>) body.get("locations");
@@ -47,7 +46,8 @@ public class RouteController {
     }
 
     @PostMapping("/segment")
-    public Map<String, Object> getSegmentRoute(@RequestBody Map<String, Object> body, @RequestHeader(value = "X-Kakao-Walk-Key", required = false) String walkingKey) {
+    public Map<String, Object> getSegmentRoute(@RequestBody Map<String, Object> body) {
+        String walkingKey = null;
         Map<String, Object> start =
                 (Map<String, Object>) body.get("start");
 
