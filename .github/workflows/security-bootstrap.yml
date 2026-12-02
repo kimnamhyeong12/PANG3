@@ -1,0 +1,26 @@
+name: Bootstrap production security
+on:
+  push:
+    branches: [codex/search-diagnostics]
+    paths: [.github/workflows/security-bootstrap.yml, infra/scripts/bootstrap-deploy-security.py]
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: production-main
+  cancel-in-progress: false
+jobs:
+  secure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+      - name: Restrict administration and prepare short-lived deployment
+        env:
+          TARGET_INSTANCE: ${{ secrets.EC2_INSTANCE_ID }}
+          TARGET_GROUP: ${{ secrets.AWS_SG_ID }}
+        run: python3 infra/scripts/bootstrap-deploy-security.py
