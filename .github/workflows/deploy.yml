@@ -32,6 +32,8 @@ jobs:
           cache-dependency-path: |
             frontend/package-lock.json
             web/package-lock.json
+      - name: Prepare report runtime scripts
+        run: python3 tools/build_report_runtime.py --scripts-only
       - name: Backend tests
         working-directory: backend
         run: mvn -B test

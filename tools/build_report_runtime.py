@@ -4,6 +4,7 @@ Run before the backend build: python tools/build_report_runtime.py
 The client never downloads executable code from a third-party CDN at runtime.
 """
 import hashlib
+import argparse
 import io
 import json
 from pathlib import Path
@@ -33,9 +34,15 @@ def download(url, path, sha=None):
 
 def main():
     import shutil
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--scripts-only', action='store_true', help='Prepare generated JavaScript without downloading Python dependencies')
+    args = parser.parse_args()
     TARGET.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / 'backend/src/main/resources/report-marker-layout.js', TARGET / 'report-marker-layout.js')
     shutil.copyfile(ROOT / 'frontend/utils/reportMapPlan.js', TARGET / 'report-map-plan.js')
+    if args.scripts_only:
+        print('Report runtime JavaScript prepared from canonical sources')
+        return
     vendor = TARGET / "vendor"
     vendor.mkdir(parents=True, exist_ok=True)
     lock = json.loads(download(CDN + "pyodide-lock.json", vendor / "pyodide-lock.json"))
