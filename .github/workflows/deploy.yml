@@ -188,10 +188,10 @@ jobs:
               git reset --hard origin/main
             fi
             test "$(git rev-parse HEAD)" = "${{ github.sha }}"
-            if [ "$DEPLOY_API" = "true" ]; then
-              python3 infra/scripts/harden-runtime.py
-              pull_attempt=1
-              until docker compose pull; do
+            python3 infra/scripts/harden-runtime.py
+            previous_image="$(docker inspect sahagu-api --format '{{.Image}}' 2>/dev/null || true)"
+            pull_attempt=1
+            until docker compose pull; do
                 if [ "$pull_attempt" -ge 3 ]; then
                   echo "Docker image pull failed after 3 attempts"
                   exit 1
@@ -199,7 +199,12 @@ jobs:
                 echo "Docker image pull failed; retrying in 10 seconds"
                 pull_attempt=$((pull_attempt + 1))
                 sleep 10
-              done
+            done
+            target_image="$(docker compose config --images | sed -n '/\/sahagu-api:/p' | head -n 1)"
+            test -n "$target_image"
+            target_id="$(docker image inspect "$target_image" --format '{{.Id}}')"
+            if [ "$previous_image" != "$target_id" ]; then DEPLOY_API=true; fi
+            if [ "$DEPLOY_API" = "true" ]; then
               # Writable mounts must match the non-root application UID.
               sudo install -d -o 10001 -g 10001 ai/uploads ai/output
               sudo chown -R 10001:10001 ai/uploads ai/output
@@ -218,6 +223,11 @@ jobs:
             done
             if [ "$api_ready" != 1 ]; then
               echo "API did not become ready; web publication stopped"
+              if [ -n "$previous_image" ]; then
+                docker tag "$previous_image" "$target_image"
+                docker compose up -d --no-deps --force-recreate backend
+                echo "Previous API image restored with the verified runtime credentials"
+              fi
               docker compose ps
               exit 1
             fi
