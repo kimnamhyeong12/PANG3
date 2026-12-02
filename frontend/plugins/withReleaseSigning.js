@@ -19,8 +19,8 @@ function configureReleaseSigning(source) {
                 keyPassword signingValue('KEY_PASSWORD')
             }
         }`);
-  source=source.replace(/(release\s*\{[\s\S]*?)signingConfig signingConfigs\.debug/,'$1signingConfig signingConfigs.release');
-  if (!source.includes('signingConfig signingConfigs.release')) throw new Error('Cannot configure release signing safely');
+  source=source.replace(/(buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?)signingConfig signingConfigs\.debug/,'$1signingConfig signingConfigs.release');
+  if (!/buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?signingConfig signingConfigs\.release/.test(source)) throw new Error('Cannot configure release signing safely');
   return source+`
 gradle.taskGraph.whenReady { graph ->
     if (graph.allTasks.any { it.project == project && it.name in ['packageRelease', 'bundleRelease'] }) {
