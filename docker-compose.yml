@@ -18,7 +18,7 @@ services:
   #  2. 백엔드 서버 (자바 17)
   backend:
     platform: linux/amd64
-    image: joyoungjun/sahagu-api:latest
+    image: joyoungjun/sahagu-api:${API_IMAGE_TAG:-latest}
     container_name: sahagu-api
     restart: unless-stopped
     depends_on:

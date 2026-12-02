@@ -49,6 +49,11 @@ sql("DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='sahagu_app')
     +"ALTER DEFAULT PRIVILEGES FOR ROLE sahagu_admin IN SCHEMA public GRANT USAGE,SELECT ON SEQUENCES TO sahagu_app;")
 lines=[line for line in ENV.read_text().splitlines() if not re.match(r'\s*(?:DB_RUNTIME_USER|DB_RUNTIME_PASSWORD|GEMINI_API_KEY|GOOGLE_API_KEY|ORS_API_KEY|SSM_GEMINI_PARAM)=',line)] if ENV.exists() else []
 temporary=ENV.with_suffix('.security-tmp')
+tag=os.environ.get('API_IMAGE_TAG')
+if tag:
+    if not re.fullmatch(r'source-[0-9a-f]{20}',tag):raise RuntimeError('Unexpected immutable image tag; deployment stopped.')
+    lines=[line for line in lines if not line.startswith('API_IMAGE_TAG=')]
+    lines.append('API_IMAGE_TAG='+tag)
 temporary.write_text('\n'.join(lines)+f'\nDB_RUNTIME_USER=sahagu_app\nDB_RUNTIME_PASSWORD={password}\n')
 temporary.chmod(0o600);temporary.replace(ENV);ENV.chmod(0o600)
 print('Database backup restore verified; limited runtime account and secret-file permissions prepared.')
