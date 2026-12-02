@@ -16,15 +16,10 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 
 /**
- * 프로젝트 · 통합 보고서 테이블을 서버가 켜질 때 자동으로 만든다 (DB 관리자가 따로 SQL 을 돌릴 필요 없음).
- *
- * 운영은 SPRING_JPA_HIBERNATE_DDL_AUTO=update 라 Hibernate 도 테이블을 만들지만,
- * 부분 유니크 인덱스(초안 하나만)와 ON DELETE CASCADE 는 만들지 못한다.
- * 그래서 Hibernate 보다 먼저 db/project_report_schema.sql 을 실행한다.
- *
- * - PostgreSQL 에서만 실행 (로컬 H2 테스트는 Hibernate 가 만든다)
- * - 새 DB에서는 Hibernate가 기본 테이블을 만든 직후 한 번 더 실행한다.
- * - 모든 문장이 IF NOT EXISTS 라 매번 켜질 때 실행해도 기존 데이터·회원은 그대로다
+ * Optional administrator bootstrap for fresh development databases.
+ * Production applies reviewed SQL during deployment with the administrator identity;
+ * the limited application account never executes schema DDL at startup.
+ * Enable fieldwork.schema.bootstrap explicitly only for administrator bootstrap.
  */
 @Configuration
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="fieldwork.schema.bootstrap", havingValue="true")

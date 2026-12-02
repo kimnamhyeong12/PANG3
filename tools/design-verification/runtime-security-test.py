@@ -13,6 +13,7 @@ def boot(project,user,password,port,bootstrap,ddl):
         SPRING_DATASOURCE_USERNAME=user,SPRING_DATASOURCE_PASSWORD=password,
         SPRING_DATASOURCE_DRIVER_CLASS_NAME='org.postgresql.Driver',
         SPRING_JPA_HIBERNATE_DDL_AUTO=ddl,FIELDWORK_SCHEMA_BOOTSTRAP=bootstrap,
+        KAKAO_REST_API_KEY='synthetic-ci-only',
         SERVER_ADDRESS='127.0.0.1',SERVER_PORT=str(api),LOGGING_LEVEL_ROOT='WARN',
         FIELDWORK_UPLOAD_BASE_DIR=str(project/'uploads'),FIELDWORK_AI_OUTPUT_DIR=str(project/'output'))
     log=(project/f'boot-{user}.log').open('wb')
