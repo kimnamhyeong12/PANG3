@@ -34,6 +34,7 @@ if not marker.exists():
         marker.write_text('Database backup restored and validated before runtime role migration.\n')
     finally:sql('DROP DATABASE '+check+' WITH (FORCE);',db='postgres')
 values={}
+sql((ROOT/'backend/src/main/resources/db/project_report_schema.sql').read_text(encoding='utf-8'))
 for line in ENV.read_text().splitlines() if ENV.exists() else []:
     m=re.match(r'\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)',line)
     if m:values[m[1]]=m[2].strip().strip(chr(34)+chr(39))

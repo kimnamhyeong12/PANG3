@@ -41,7 +41,9 @@ jobs:
         working-directory: backend
         run: mvn -B test
       - name: Verify runtime database security migration
-        run: python3 tools/design-verification/runtime-security-test.py
+        run: |
+          mvn -B -f backend/pom.xml -DskipTests package
+          python3 tools/design-verification/runtime-security-test.py
       - name: App regression tests
         working-directory: frontend
         run: |

@@ -27,6 +27,7 @@ import java.sql.Statement;
  * - 모든 문장이 IF NOT EXISTS 라 매번 켜질 때 실행해도 기존 데이터·회원은 그대로다
  */
 @Configuration
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="fieldwork.schema.bootstrap", havingValue="true")
 public class ProjectReportSchema {
     private static final Logger log = LoggerFactory.getLogger(ProjectReportSchema.class);
     private static final String[] BASE_TABLES = {"users", "work_groups", "task", "task_progress"};
