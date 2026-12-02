@@ -5,7 +5,7 @@ const vm = require('vm');
 const babel = require('../node_modules/@babel/core');
 function screen(platform = 'android') {
   const slots = [], effects = [], alerts = [], requests = [], picked = [], uploads = [], focused = [], storage = new Map();
-  let cursor = 0, tree, dirty = false, nextPick, infoCalls = 0;
+  let cursor = 0, tree, dirty = false, nextPick, infoCalls = 0, addressFailure = false;
   const same = (a,b) => a && b && a.length === b.length && a.every((v,i) => Object.is(v,b[i]));
   const react = {
     useState(value) { const i=cursor++; slots[i] ||= {value}; return [slots[i].value, value => {slots[i].value=typeof value==='function'?value(slots[i].value):value;dirty=true;}]; },
@@ -37,7 +37,7 @@ function screen(platform = 'android') {
       if(name.endsWith('/screenBack'))return {useScreenBackHandler:()=>{}};
       if(name.endsWith('/auth'))return {apiFetch:async(url,options)=>{
         requests.push({url,options});
-        if(url.includes('coord2address'))return {ok:true,json:async()=>({documents:[{road_address:{address_name:'부산 테스트 주소'}}]})};
+        if(url.includes('coord2address'))return addressFailure ? {ok:false,status:503} : {ok:true,json:async()=>({documents:[{road_address:{address_name:'부산 테스트 주소'}}]})};
         if(url.endsWith('/daily-capacity'))return {ok:true,json:async()=>({limit:10,count:0,remaining:10})};
         if(url.endsWith('/photos/batch')) {
           const fields=options.body.fields, items=JSON.parse(fields.items);
@@ -59,10 +59,18 @@ function screen(platform = 'android') {
   function nodes(node,out=[]){if(!node)return out;if(Array.isArray(node)){node.forEach(n=>nodes(n,out));return out;}if(typeof node==='object'){out.push(node);nodes(node.props?.children,out);}return out;}
   const find=(type,test=()=>true)=>nodes(tree).find(n=>n.type===type&&test(n.props));
   async function settle(){for(let i=0;i<8;i++){await new Promise(r=>setImmediate(r));render();}}
-  return {render,find,settle,props,picked,uploads,focused,alerts,requests,infoCalls:()=>infoCalls,setPick:p=>nextPick=p,load};
+  return {render,find,settle,props,picked,uploads,focused,alerts,requests,infoCalls:()=>infoCalls,setPick:p=>nextPick=p,load,failAddress:()=>{addressFailure=true;}};
 }
 (async()=>{
   for(const platform of ['android','ios']){
+    const outage=screen(platform);outage.failAddress();outage.render();await outage.find('Modal').props.onShow();await outage.settle();
+    outage.setPick({canceled:false,assets:[{uri:'file:///outage-one.jpg',fileName:'one.jpg',exif:{GPSLatitude:35.1,GPSLongitude:129.1}},{uri:'file:///outage-two.jpg',fileName:'two.jpg',exif:{GPSLatitude:35.2,GPSLongitude:129.2}}]});
+    await outage.find('Primary').props.onPress();await outage.settle();
+    assert.equal(outage.find('TextInput').props.value,'사진 방문지');assert.equal(outage.find('Primary').props.disabled,false,'address outages must not require manual names for GPS photos');
+    await outage.find('Primary').props.onPress();await outage.settle();
+    assert.deepEqual(outage.uploads.map(item=>item.name),['사진 방문지','사진 방문지 (2)'],'fallback names are automatic and distinct');
+    const {fillMissingPhotoNames}=outage.load(path.join(__dirname,'../utils/photoRegistration.js'));
+    assert.deepEqual(Array.from(fillMissingPhotoNames([{name:'',address:''},{name:'사진 방문지',address:''}]),item=>item.name),['사진 방문지 (2)','사진 방문지'],'old blank-name drafts recover without overwriting a user name');
     const app=screen(platform);app.render();await app.settle();
     const asset={uri:'file:///first.jpg',assetId:'first',fileName:'first.jpg',exif:{GPSLatitude:35.1,GPSLongitude:129.1}};
     app.setPick({canceled:false,assets:[asset]});await app.find('Modal').props.onShow();await app.settle();

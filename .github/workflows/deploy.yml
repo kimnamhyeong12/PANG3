@@ -34,6 +34,8 @@ jobs:
             web/package-lock.json
       - name: Prepare report runtime scripts
         run: python3 tools/build_report_runtime.py --scripts-only
+      - name: Verify search credential precedence
+        run: python3 tools/design-verification/search-config-test.py
       - name: Backend tests
         working-directory: backend
         run: mvn -B test

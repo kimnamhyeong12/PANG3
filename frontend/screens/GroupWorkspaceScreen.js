@@ -262,9 +262,8 @@ export default function GroupWorkspaceScreen({
               icon="people-outline"
               title="팀원 관리"
               suffix={`(${members.length}명)`}
+              action={<GroupInviteLinkButton key={group.groupId} compact buttonRef={inviteButtonRef} groupId={group.groupId} groupName={group.groupName || group.name} />}
             />
-
-            <GroupInviteLinkButton key={group.groupId} buttonRef={inviteButtonRef} groupId={group.groupId} groupName={group.groupName || group.name} />
             {loadingSettings && members.length === 0 ? (
               <View style={styles.loadingBox}>
                 <ActivityIndicator color={colors.primary} />

@@ -4,7 +4,7 @@ export function mergeRegistrationPhotos(previous, incoming, maximum = 20) {
   const merged = new Map(previous.map(item => [item.sourceId, item]));
   for (const item of incoming) {
     if (!merged.has(item.sourceId) && merged.size < maximum) {
-      const name = item.name.trim() || suggestedPhotoName(item.address, [...merged.values()]);
+      const name = String(item.name || '').trim() || suggestedPhotoName(item.address, [...merged.values()]);
       merged.set(item.sourceId, { ...item, name });
     }
   }
@@ -13,12 +13,20 @@ export function mergeRegistrationPhotos(previous, incoming, maximum = 20) {
 
 // An address is a suggested label, never a visit identity or a merge key.
 export function suggestedPhotoName(address, items) {
-  const base = String(address || '').trim().slice(0, 245);
-  if (!base) return '';
-  const used = new Set(items.map(item => item.name.trim()));
+  const base = String(address || '').trim().slice(0, 245) || '사진 방문지';
+  const used = new Set(items.map(item => String(item.name || '').trim()));
   let name = base, number = 2;
   while (used.has(name)) name = `${base} (${number++})`;
   return name;
+}
+
+export function fillMissingPhotoNames(items) {
+  const named = [];
+  for (const item of items) {
+    const name = String(item.name || '').trim() || suggestedPhotoName(item.address, [...items.filter(other => other !== item), ...named]);
+    named.push({ ...item, name });
+  }
+  return named;
 }
 
 export function registrationProblem(items) {

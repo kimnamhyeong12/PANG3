@@ -16,7 +16,7 @@ import { uploadContext } from '../utils/bulkUpload';
 import { importPhotos, photoCoordinates, usablePhotoCoordinates } from '../utils/photoImport';
 import { resolvePhotoMetadata } from '../utils/photoMetadata';
 import { requestPhotoPermissions } from '../utils/photoPermissions';
-import { mergeRegistrationPhotos, registrationProblem, photoAddress, suggestedPhotoName, registerPhotoBatch } from '../utils/photoRegistration';
+import { mergeRegistrationPhotos, fillMissingPhotoNames, registrationProblem, photoAddress, suggestedPhotoName, registerPhotoBatch } from '../utils/photoRegistration';
 import { assertVisitCapacity, ensureDailyVisitCapacity } from '../utils/dailyVisitLimit';
 import { getInteractiveMapHtml } from '../utils/reportLocationMap';
 import { useScreenBackHandler } from '../utils/screenBack';
@@ -225,7 +225,7 @@ export default function PhotoUploadScreen({ visible, onClose, userId, groupId, o
     try {
       const draft = await readDraft(key);
       if (version !== generation.current) return;
-      setItems(draft?.photos || []);
+      setItems(fillMissingPhotoNames(draft?.photos || []));
       const outcome = draft?.result || null;
       if (outcome && draft.phase === 'uploading' && outcome.pendingCount > 0) {
         outcome.failures = [...outcome.failures, { fileName: '등록 중이던 사진', reason: '등록 결과는 지도에서 확인해 주세요.', unknown: true }];
