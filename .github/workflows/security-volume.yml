@@ -52,7 +52,11 @@ jobs:
             import subprocess
             p=subprocess.run(['docker','exec','sahagu-api','python','-c',"import os; assert os.environ['SPRING_DATASOURCE_USERNAME']=='sahagu_app'"],capture_output=True)
             if p.returncode:raise SystemExit('Verified limited runtime credentials are required before storage migration.')
+            p=subprocess.run(['docker','exec','sahagu-db','psql','-X','-U','sahagu_admin','-d','postgres','-Atc',"SELECT rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls FROM pg_roles WHERE rolname='sahagu_app'"],capture_output=True,text=True,check=True)
+            assert p.stdout.strip()=='f','Runtime role has unexpected administration privileges'
+            print('Runtime role administrative privileges are all disabled.')
             PY
+            rm -f -- .env.runtime-recovery.yml
             echo 'Live limited runtime account and restored backup verified.'
       - name: Generate replacement database administrator credential
         if: steps.rotate.outcome == 'success'
@@ -150,14 +154,22 @@ jobs:
             cd /home/ubuntu/PANG3
             docker compose up -d >/dev/null 2>&1
             for attempt in $(seq 1 90); do
-              if curl --fail --silent --max-time 3 https://pinwork.co.kr/api/auth/social/providers >/dev/null; then
-                echo 'Application is healthy after encrypted-root maintenance.'
-                exit 0
-              fi
+              if curl --fail --silent --max-time 3 https://pinwork.co.kr/api/auth/social/providers >/dev/null; then break; fi
               sleep 3
             done
-            echo 'Application readiness failed after maintenance.'
-            exit 1
+            curl --fail --silent --max-time 10 https://pinwork.co.kr/api/auth/social/providers >/dev/null
+            python3 - <<'PY'
+            import subprocess,urllib.request,json
+            p=subprocess.run(['docker','exec','sahagu-api','python','-c',"import os,json,importlib.metadata as m; assert os.environ['SPRING_DATASOURCE_USERNAME']=='sahagu_app'; assert os.environ['SPRING_JPA_HIBERNATE_DDL_AUTO']=='none'; print(json.dumps({x:m.version(x) for x in ['Pillow','pillow-heif','python-hwpx','pip','setuptools']}))"],capture_output=True,text=True,check=True)
+            print('Runtime dependency versions: '+p.stdout.strip())
+            p=subprocess.run(['docker','exec','sahagu-api','id','-u'],capture_output=True,text=True,check=True)
+            assert p.stdout.strip()=='10001','Unexpected application container user'
+            with urllib.request.urlopen('https://pinwork.co.kr/',timeout=15) as response:
+                for name in ['Strict-Transport-Security','Content-Security-Policy','X-Content-Type-Options','X-Frame-Options','Referrer-Policy','Permissions-Policy']:
+                    assert response.headers.get(name),'Missing security header: '+name
+            print('Limited database identity, disabled runtime DDL, non-root container and public HTTPS security headers verified.')
+            PY
+            echo 'Application is healthy after encrypted-root maintenance.'
       - name: Close maintenance SSH access
         if: always() && steps.allow.outcome == 'success'
         run: aws ec2 revoke-security-group-ingress --group-id '${{ secrets.AWS_SG_ID }}' --protocol tcp --port 22 --cidr '${{ steps.endpoints.outputs.runner }}/32' >/dev/null
