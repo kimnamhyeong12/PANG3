@@ -24,7 +24,7 @@ jobs:
           params="$RUNNER_TEMP/search-parameters.json"
           trap 'rm -f "$params"' EXIT
           umask 077
-          aws ssm get-parameters-by-path --path /sahagu/ --recursive --with-decryption --query "Parameters[?contains(Name, 'kakao') || contains(Name, 'KAKAO')].[Name,Value]" --output json > "$params"
+          aws ssm get-parameter --name /sahagu/kakao.rest-api-key --with-decryption --output json > "$params"
           python3 tools/diagnose_search.py "$params"
       - name: Find server
         id: server

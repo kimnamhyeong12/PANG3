@@ -5,7 +5,9 @@ from urllib.parse import urlencode
 from urllib.error import HTTPError
 
 with open(sys.argv[1], encoding='utf-8') as source:
-    parameters=json.load(source)
+    payload=json.load(source)
+parameter=payload['Parameter']
+parameters=[(parameter['Name'],parameter['Value'])]
 print(json.dumps({'searchParameterNames':[name for name,_ in parameters]}))
 for name,value in parameters:
     if 'rest' not in name.lower():
