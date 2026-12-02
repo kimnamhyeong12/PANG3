@@ -4,6 +4,7 @@
 !/frontend/**
 /frontend/node_modules/
 /frontend/android/
+/frontend/signing/
 /frontend/ios/
 /frontend/.expo/
 /frontend/.expo-verify/
@@ -18,3 +19,5 @@
 **/*.p8
 **/*.p12
 **/*.key
+**/upload.properties
+**/credentials.json
