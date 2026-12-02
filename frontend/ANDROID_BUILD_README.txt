@@ -26,6 +26,6 @@ PANG3 Android Development Build 전환본
 [Kakao Map standalone APK]
 - The map renderer now uses Kakao Maps JavaScript SDK inside react-native-webview.
 - react-native-maps was removed, so the standalone APK no longer requires a Google Maps Android API key.
-- Keep EXPO_PUBLIC_KAKAO_REST_API_KEY for Kakao REST address/place search.
+- Configure KAKAO_REST_API_KEY on the backend for authenticated address/place lookups. Do not bundle a REST key in the app.
 - Add EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY to frontend/.env using the JavaScript key from the SAME Kakao Developers application.
 - Kakao Maps JavaScript SDK Web platform domain: https://localhost

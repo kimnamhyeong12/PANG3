@@ -4,7 +4,7 @@ import { SecondaryButton } from './ui';
 import { groupApi } from '../utils/groupApi';
 import { showAlert } from './CustomAlert';
 import { colors } from '../constants/design';
-export default function GroupInviteLinkButton({ groupId, groupName }) {
+export default function GroupInviteLinkButton({ groupId, groupName, buttonRef }) {
   const [link, setLink] = useState(null), [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const share = async () => {
@@ -16,5 +16,5 @@ export default function GroupInviteLinkButton({ groupId, groupName }) {
     } catch (failure) { showAlert('초대 링크 공유 실패', failure.message); }
     finally { lock.current = false; setBusy(false); }
   };
-  return <View style={{ gap: 8, marginTop: 12 }}><SecondaryButton title={busy ? '처리 중…' : '초대 링크 공유'} icon="share-social-outline" disabled={busy} onPress={share} /><Text style={{ color: colors.textSoft, fontSize: 12, lineHeight: 20 }}>링크를 가진 사람이 참여할 수 있어요. 유효기간 7일 · 최대 50명</Text></View>;
+  return <View style={{ gap: 8, marginTop: 12 }}><View ref={buttonRef} collapsable={false}><SecondaryButton title={busy ? '처리 중…' : '초대 링크 공유'} icon="share-social-outline" disabled={busy} onPress={share} /></View><Text style={{ color: colors.textSoft, fontSize: 12, lineHeight: 20 }}>링크를 가진 사람이 참여할 수 있어요. 유효기간 7일 · 최대 50명</Text></View>;
 }

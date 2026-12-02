@@ -9,7 +9,6 @@ import { colors } from '../constants/design';
 import { useBackSwipe } from '../utils/screenBack';
 import { apiFetch } from '../utils/auth';
 
-const restKey = process.env.EXPO_PUBLIC_KAKAO_REST_API_KEY || '';
 
 export default function ReportLocationPicker({ latitude, longitude, address, buildMapHtml, saving, onCancel, onConfirm, title = '위치 바꾸기', confirmLabel = '이 위치로 변경' }) {
   const insets = useSafeAreaInsets();
@@ -33,12 +32,12 @@ export default function ReportLocationPicker({ latitude, longitude, address, bui
     return () => clearTimeout(timer);
   }, [ready]);
   useEffect(() => {
-    if (!valid || !restKey) return;
+    if (!valid) return;
     let cancelled = false;
     setResolving(true);
     const timer = setTimeout(async () => {
       try {
-        const response = await apiFetch(`https://dapi.kakao.com/v2/local/geo/coord2address.json?x=${point.longitude}&y=${point.latitude}`, { headers: { Authorization: `KakaoAK ${restKey}` } });
+        const response = await apiFetch(`https://dapi.kakao.com/v2/local/geo/coord2address.json?x=${point.longitude}&y=${point.latitude}`, { headers: { } });
         if (!response.ok) throw new Error();
         const result = await response.json();
         if (!cancelled) setSelectedAddress(result.documents?.[0]?.road_address?.address_name || result.documents?.[0]?.address?.address_name || '주소 확인 불가');
@@ -114,7 +113,7 @@ export default function ReportLocationPicker({ latitude, longitude, address, bui
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFFFFF' },
   mapArea: { flex: 1 }, map: { flex: 1, backgroundColor: '#E8F2FF' },
-  loading: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8F2FF' },
+  loading: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8F2FF' },
   hint: { position: 'absolute', top: 14, left: 16, right: 16, padding: 10, borderRadius: 10, backgroundColor: '#FFFFFFEE' },
   hintText: { color: colors.text, fontSize: 12, textAlign: 'center', fontWeight: '600' },
   controls: { position: 'absolute', right: 16, bottom: 20, borderRadius: 12, overflow: 'hidden', backgroundColor: '#FFFFFF', elevation: 4 },

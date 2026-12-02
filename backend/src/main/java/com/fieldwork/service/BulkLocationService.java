@@ -10,7 +10,7 @@ import java.util.Map;
 
 /**
  * Uses the existing TaskService transaction for each successfully validated row.
- * For large imports, the client must send successive requests of <= 200 rows.
+ * Validated rows are admitted atomically against the daily visit limit.
  */
 @Service
 public class BulkLocationService {
@@ -43,6 +43,7 @@ public class BulkLocationService {
         }
         List<Map<String, Object>> failures = new ArrayList<>();
         List<Long> savedTaskIds = new ArrayList<>();
+        List<Map<String, Object>> bodies = new ArrayList<>();
 
         for (int i = 0; i < request.locations().size(); i++) {
             BulkLocationRequest.Row row = request.locations().get(i);
@@ -81,11 +82,7 @@ public class BulkLocationService {
                 body.put("lng", lng);
                 body.put("status", "pending");
 
-                // TaskService also creates the LocationAssignment entry.
-                Map<String, Object> result = taskService.createFromFrontendBody(body);
-                Object taskId = result.get("taskId");
-                if (taskId instanceof Number number) savedTaskIds.add(number.longValue());
-                saved++;
+                bodies.add(body);
             } catch (IllegalArgumentException ex) {
                 failures.add(Map.of("rowNumber", rowNumber, "reason", ex.getMessage() == null ? "입력값 오류" : ex.getMessage()));
             } catch (Exception ex) {
@@ -94,6 +91,12 @@ public class BulkLocationService {
             }
         }
 
+        // Preflight the entire selection under the same account lock as its inserts.
+        if (!bodies.isEmpty()) for (var result : taskService.createBatchFromFrontendBodies(request.createdByUserId(), bodies)) {
+            Object taskId = result.get("taskId");
+            if (taskId instanceof Number number) savedTaskIds.add(number.longValue());
+            saved++;
+        }
         Map<String, Object> response = new HashMap<>();
         response.put("totalCount", request.locations().size());
         response.put("savedCount", saved);

@@ -123,7 +123,6 @@ export const updateProject = (projectId, userId, patch) => groupApi(`/api/projec
 export const deleteProject = (projectId, userId) => groupApi(`/api/projects/${projectId}${buildQuery({ userId })}`, { method: 'DELETE' });
 export const fetchProjectPlaces = projectId => groupApi(`/api/projects/${projectId}/places`);
 export const registerProjectPlaces = (projectId, userId, placeIds, allowActive = false) => groupApi(`/api/projects/${projectId}/places/register`, { method: 'POST', body: JSON.stringify({ userId, placeIds, allowActive }) });
-export const linkReportsToProject = (projectId, userId, progressIds) => groupApi(`/api/projects/${projectId}/link-reports`, { method: 'POST', body: JSON.stringify({ userId, progressIds }) });
 
 export const fetchProjectTasks = (projectId, userId) => groupApi(`/api/projects/${projectId}/tasks${buildQuery({ userId })}`);
 export const fetchProjectGroupTasks = (groupId, userId) => groupApi(`/api/locations/group/${groupId}${buildQuery({ userId })}`);

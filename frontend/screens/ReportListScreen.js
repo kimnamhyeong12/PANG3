@@ -1,6 +1,7 @@
 import useLiveRevision from '../utils/useLiveRevision';
 import { showAlert } from '../components/CustomAlert';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import FeatureGuide from '../components/FeatureGuide';
 import {
   ActivityIndicator,
   View,
@@ -63,6 +64,7 @@ export default function ReportListScreen({
   selectedIds: selection,
   onSelectionChange,
 }) {
+  const folderButtonRef = useRef(null);
   const liveRevision = useLiveRevision(['reports']);
   const [localSelectedIds, setLocalSelectedIds] = useState([]);
   const [savedReports, setSavedReports] = useState({});
@@ -219,7 +221,7 @@ export default function ReportListScreen({
         right={Object.values(savedReports).some(report => report.error) ? <TouchableOpacity accessibilityLabel="보고서 상태 다시 확인" onPress={() => setReportReload(value => value + 1)}><Text style={{ color: colors.primary }}>다시 확인</Text></TouchableOpacity> : null} />
       {/* 그룹 바꾸기 (D37): 제목 줄에선 그룹 이름이 잘려 제목 아래 한 줄로. 받는 동안은 잠금 */}
       <View style={[styles.groupRow, files.downloading && styles.disabled]} pointerEvents={files.downloading ? 'none' : 'auto'}>
-        <TouchableOpacity style={styles.folderButton} onPress={() => { setFolderUnread(false); files.openFolder(); }}
+        <TouchableOpacity ref={folderButtonRef} collapsable={false} style={styles.folderButton} onPress={() => { setFolderUnread(false); files.openFolder(); }}
           accessibilityRole="button" accessibilityLabel={folderUnread ? '저장 폴더 열기, 새 다운로드 있음' : '저장 폴더 열기'}>
           <Ionicons name="folder-open-outline" size={17} color={colors.text} />
           <Text style={styles.folderText}>폴더 열기</Text>
@@ -268,6 +270,9 @@ export default function ReportListScreen({
 
       <ReportDownloadFooter toast={files.toast} count={selectedLocations.length} alwaysVisible
         hint={downloadCountText(selectedLocations.map(reportOf), files.stateOf)} busy={files.downloading} onDownload={handleDownloadSelected} />
+      <FeatureGuide id="report-folder" userId={user?.userId} visible={!files.downloading} targetRef={folderButtonRef}
+        title="저장한 보고서를 찾아보세요" description="다운로드한 보고서는 이 폴더 버튼을 눌러 확인할 수 있어요."
+        targetLabel="저장 폴더 열기" onTargetPress={() => { setFolderUnread(false); files.openFolder(); }} />
     </View>
   );
 }

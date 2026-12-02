@@ -1,6 +1,8 @@
 package expo.modules.kakaonavigation
 
 import android.content.Context
+import android.animation.ValueAnimator
+import android.view.animation.LinearInterpolator
 import android.graphics.Color
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -90,6 +92,8 @@ class KakaoNavigationView(context: Context, appContext: AppContext) : ExpoView(c
   private var map3D = true
   private var following = true
   private var lastGps: KNGPSData? = null
+  private var vehicleAnimator: ValueAnimator? = null
+  private var vehicleUpdateAt = 0L
   private var initialPosition: FloatPoint? = null
   private var cameraInitialized = false
   private var lastDestination: Map<String, Any?>? = null
@@ -166,6 +170,8 @@ class KakaoNavigationView(context: Context, appContext: AppContext) : ExpoView(c
   }
 
   private fun pauseMapRendering() {
+    vehicleAnimator?.cancel()
+    vehicleUpdateAt = 0L
     if (!rendererResumed) return
     mapView?.onPause()
     rendererResumed = false
@@ -339,8 +345,31 @@ class KakaoNavigationView(context: Context, appContext: AppContext) : ExpoView(c
     map.gpsOrigin = gps
     map.gpsMatched = gps
     map.userLocation?.apply {
-      coordinate = FloatPoint(gps.pos.x.toFloat(), gps.pos.y.toFloat())
-      angle = gps.angle.toFloat()
+      vehicleAnimator?.cancel()
+      val target = FloatPoint(gps.pos.x.toFloat(), gps.pos.y.toFloat())
+      val origin = coordinate
+      val fromAngle = angle
+      val turn = ((gps.angle.toFloat() - fromAngle + 540f) % 360f) - 180f
+      val now = SystemClock.elapsedRealtime()
+      val gap = now - vehicleUpdateAt
+      vehicleUpdateAt = now
+      val jump = kotlin.math.hypot((target.x - origin.x).toDouble(), (target.y - origin.y).toDouble())
+      if (gap !in 1..2500 || jump > 100 || !mapActive) {
+        coordinate = target
+        angle = gps.angle.toFloat()
+      } else {
+        vehicleAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+          duration = gap.coerceIn(100, 900)
+          interpolator = LinearInterpolator()
+          addUpdateListener { animation ->
+            if (released || !mapActive) return@addUpdateListener
+            val fraction = animation.animatedValue as Float
+            coordinate = FloatPoint(origin.x + (target.x - origin.x) * fraction, origin.y + (target.y - origin.y) * fraction)
+            angle = (fromAngle + turn * fraction + 360f) % 360f
+          }
+          start()
+        }
+      }
       isVisible = true
       isVisibleGuideLine = false
     }
@@ -489,6 +518,9 @@ class KakaoNavigationView(context: Context, appContext: AppContext) : ExpoView(c
     }
   }
   private fun stopGuidance() {
+    vehicleAnimator?.cancel()
+    vehicleAnimator = null
+    vehicleUpdateAt = 0L
     stopping = true
     mapBinding = false
     val guidance = KNSDK.sharedGuidance()
@@ -569,7 +601,7 @@ class KakaoNavigationView(context: Context, appContext: AppContext) : ExpoView(c
     val duration = trip.remainTime()
     if (distance < 0 || duration < 0) return
     onProgress(mapOf("destinationKey" to lastDestination?.get("destinationKey").toString(),
-      "distance" to distance, "duration" to duration, "speed" to gps.speed.coerceAtLeast(0), "speedValid" to (gps.valid && gps.speedTrust)))
+      "distance" to distance, "duration" to duration, "locationValid" to gps.valid, "speed" to gps.speed.coerceAtLeast(0), "speedValid" to (gps.valid && gps.speedTrust)))
   }
   override fun guidanceDidUpdateRouteGuide(guidance: KNGuidance, route: KNGuide_Route) {
     if (!owns(guidance)) return
@@ -599,9 +631,11 @@ class KakaoNavigationView(context: Context, appContext: AppContext) : ExpoView(c
       laneDisplayKey = null
       return
     }
-    // locationAfterDist follows the SDK route geometry; never interpolate a straight line off-road.
-    val ahead = minOf(60, location!!.distToLocation(lane!!.location))
-    val anchorLocation = if (ahead == 0) location else location.locationAfterDist(ahead)
+    // Anchor to the actual upcoming maneuver, independent of GPS movement.
+    val maneuver = listOfNotNull(currentDirection, nextDirection).firstOrNull {
+      it.rgCode.name != "KNRGCode_Start" && it.location.route == location!!.route && location.distToLocation(it.location) >= 0
+    }
+    val anchorLocation = maneuver?.location ?: lane!!.location
     if (anchorLocation == null) {
       laneMarker?.let(map::removeMarker)
       laneMarker = null
@@ -638,7 +672,8 @@ class KakaoNavigationView(context: Context, appContext: AppContext) : ExpoView(c
         setVisibleRange(0.1f, 9999f)
       }.also(map::addMarker)
       laneDisplayKey = key
-    } else laneMarker?.coordinate = FloatPoint(anchor.x.toFloat(), anchor.y.toFloat())
+    }
+    laneMarker?.coordinate = FloatPoint(anchor.x.toFloat(), anchor.y.toFloat())
   }
   private fun emitManeuver() {
     val origin = currentGuideLocation

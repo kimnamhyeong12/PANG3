@@ -1,4 +1,5 @@
 import useLiveRevision from '../components/useLiveRevision.js';
+import useUnsavedChanges from '../components/useUnsavedChanges.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -16,6 +17,8 @@ export default function VisitReportPage() {
   const [task, setTask] = useState(null), [title, setTitle] = useState(''), [body, setBody] = useState('');
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const dirty = Boolean(task && (body || title !== (task.detailAddress || task.roadAddress || '현장 보고서')));
+  const allowNavigation = useUnsavedChanges(dirty, busy);
   const liveRevision=useLiveRevision(['reports','tasks'],{dirty:loading||busy||Boolean(task&&(body||title!==(task.detailAddress||task.roadAddress||'현장 보고서'))),onConflict:()=>setError('다른 기기에서 업무가 변경되었습니다. 작성 중인 내용은 유지됩니다.')});
   const lock = useRef(false);
   useEffect(() => {
@@ -42,6 +45,7 @@ export default function VisitReportPage() {
         progressStatus: normalizeStatus(task), fieldMemo: '', fieldPhotos: [],
       });
       if (!saved?.progressId) throw Error('저장 결과를 확인하지 못했습니다. 지도로 돌아가 보고서를 다시 확인해 주세요.');
+      allowNavigation();
       navigate(`/reports/${saved.progressId}/edit`, { replace: true });
     } catch (e) { setError(e.message); }
     finally { lock.current = false; setBusy(false); }

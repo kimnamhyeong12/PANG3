@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/auth';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -56,7 +57,7 @@ export default function PlaceSearchOverlay({ userId, center, districtOnly = fals
     if (!q || (!submit && q.length < 2)) { setResults([]); setError(''); setLoading(false); return; }
     const abort = new AbortController(); controller.current = abort; setLoading(true); setError(''); setResults([]);
     try {
-      const rows = await searchPlaces(q, { center, districtOnly, signal: abort.signal, limit: submit ? 30 : 7 });
+      const rows = await searchPlaces(q, { fetchImpl: apiFetch, center, districtOnly, signal: abort.signal, limit: submit ? 30 : 7 });
       if (!mounted.current || request !== sequence.current) return;
       setResults(rows); setCompletedQuery(q);
       if (submit && onResults && rows.length) { remember(q); Keyboard.dismiss(); onResults(rows, q); }

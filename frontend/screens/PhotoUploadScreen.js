@@ -16,16 +16,16 @@ import { uploadContext } from '../utils/bulkUpload';
 import { importPhotos, photoCoordinates, usablePhotoCoordinates } from '../utils/photoImport';
 import { resolvePhotoMetadata } from '../utils/photoMetadata';
 import { requestPhotoPermissions } from '../utils/photoPermissions';
-import { mergeRegistrationPhotos, registrationProblem, photoAddress, suggestedPhotoName } from '../utils/photoRegistration';
+import { mergeRegistrationPhotos, registrationProblem, photoAddress, suggestedPhotoName, registerPhotoBatch } from '../utils/photoRegistration';
+import { assertVisitCapacity, ensureDailyVisitCapacity } from '../utils/dailyVisitLimit';
 import { getInteractiveMapHtml } from '../utils/reportLocationMap';
 import { useScreenBackHandler } from '../utils/screenBack';
 import { readDraft, writeDraft, clearDraft, preservePhoto } from '../utils/reportDraft';
 
-const MAX_PHOTOS = 20;
+const MAX_PHOTOS = 10;
 const ANDROID_EXPO_GO = Platform.OS === 'android' && Constants.executionEnvironment === 'storeClient';
-const restKey = process.env.EXPO_PUBLIC_KAKAO_REST_API_KEY || '';
 
-export default function PhotoUploadScreen({ visible, onClose, userId, groupId, onDataChanged, onRegistered, initialLocation, apiBaseUrl }) {
+export default function PhotoUploadScreen({ visible, onClose, userId, groupId, onDataChanged, onRegistered, initialLocation, currentVisitCount = 0, apiBaseUrl }) {
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState([]);
   const [phase, setPhase] = useState('idle');
@@ -118,7 +118,7 @@ export default function PhotoUploadScreen({ visible, onClose, userId, groupId, o
         let address = '';
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 8000);
-        try { address = await photoAddress(item.lat, item.lng, { fetchImpl: apiFetch, key: restKey, signal: controller.signal }); }
+        try { address = await photoAddress(item.lat, item.lng, { fetchImpl: apiFetch, signal: controller.signal }); }
         catch { /* Valid GPS is still usable if the address service is unavailable. */ }
         finally { clearTimeout(timer); }
         const sourceId = asset.assetId ? `asset:${asset.assetId}` : `uri:${asset.uri}`;
@@ -145,7 +145,7 @@ export default function PhotoUploadScreen({ visible, onClose, userId, groupId, o
       body.append('roadAddress', item.address || ''); body.append('task', item.task || '');
       body.append('lat', String(item.lat)); body.append('lng', String(item.lng));
       body.append('photo', file);
-      return { body, cleanup: () => { if (file.exists) file.delete(); } };
+      return { body, file, cleanup: () => { if (file.exists) file.delete(); } };
     } catch (error) { if (file.exists) file.delete(); throw error; }
   };
   const upload = async () => {
@@ -153,6 +153,7 @@ export default function PhotoUploadScreen({ visible, onClose, userId, groupId, o
     let context;
     try {
       if (problem) throw new Error(problem === 'location-required' ? '사진 위치를 확인하지 못했습니다.' : problem);
+      assertVisitCapacity(currentVisitCount, registrationItems.length);
       context = uploadContext(userId, groupId, apiBaseUrl);
       context.url = context.url.replace(/\/bulk$/, '/photos');
     } catch (error) { Alert.alert('등록 준비 확인', error.message); return; }
@@ -160,11 +161,12 @@ export default function PhotoUploadScreen({ visible, onClose, userId, groupId, o
     setResult({ savedCount: 0, processedCount: 0, unknownCount: 0, pendingCount: registrationItems.length, failures: [], locations: [] });
     const version = generation.current;
     try {
+      await ensureDailyVisitCapacity(apiBaseUrl, registrationItems.length, apiFetch);
       // Persist the locked submission before the first POST. Reopening a draft
       // must never allow a possibly committed request to be submitted twice.
       await writeDraft(key, { photos: items, result: { savedCount: 0, processedCount: 0, unknownCount: 0,
         pendingCount: registrationItems.length, failures: [], locations: [] }, phase: 'uploading' });
-      const outcome = await importPhotos({ items: registrationItems, context, buildForm, onProgress: value => {
+      const outcome = await registerPhotoBatch({ items: registrationItems, context, buildForm, fetchImpl: apiFetch, onProgress: value => {
         if (version === generation.current) setResult(value);
       } });
       if (version === generation.current) setResult(outcome);

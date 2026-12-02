@@ -38,14 +38,20 @@ function screen(platform = 'android') {
       if(name.endsWith('/auth'))return {apiFetch:async(url,options)=>{
         requests.push({url,options});
         if(url.includes('coord2address'))return {ok:true,json:async()=>({documents:[{road_address:{address_name:'부산 테스트 주소'}}]})};
-        uploads.push(options.body.fields);return {ok:true,json:async()=>({taskId:uploads.length,progressId:uploads.length})};
+        if(url.endsWith('/daily-capacity'))return {ok:true,json:async()=>({limit:10,count:0,remaining:10})};
+        if(url.endsWith('/photos/batch')) {
+          const fields=options.body.fields, items=JSON.parse(fields.items);
+          const locations=items.map((item,index)=>{uploads.push({...fields,...item,photo:fields.photos[index]});return {taskId:uploads.length,progressId:uploads.length};});
+          return {ok:true,json:async()=>({savedCount:items.length,locations})};
+        }
+        throw Error('Unexpected API '+url);
       }};
       if(name.startsWith('.'))return load(path.resolve(path.dirname(file),name+'.js'));
       throw Error(name);
     };
     const code=babel.transformSync(fs.readFileSync(file,'utf8'),{configFile:false,babelrc:false,plugins:[[require('../node_modules/@babel/plugin-transform-react-jsx'),{runtime:'automatic'}],require('../node_modules/@babel/plugin-transform-modules-commonjs')]}).code;
     vm.runInNewContext(code,{module,exports:module.exports,require:requireMock,process:{env:{EXPO_PUBLIC_KAKAO_REST_API_KEY:'test'}},console,setTimeout,clearTimeout,AbortController,
-      FormData:class {fields={};append(k,v){this.fields[k]=v;}}},{filename:file});return module.exports;
+      FormData:class {fields={};append(k,v){if(k==='photos'){(this.fields[k]||=[]).push(v);}else this.fields[k]=v;}}},{filename:file});return module.exports;
   }
   const Screen=load(path.join(__dirname,'../screens/PhotoUploadScreen.js')).default;
   const props={visible:true,userId:1,groupId:2,apiBaseUrl:'https://api.test',onDataChanged:async()=>{},onRegistered:p=>focused.push(p),onClose:()=>{props.visible=false;},initialLocation:{lat:35,lng:129}};
@@ -75,7 +81,7 @@ function screen(platform = 'android') {
     missing.props.onPress();app.render();app.find('LocationPicker').props.onConfirm({latitude:35.3,longitude:129.2,locationAddress:'직접 고른 주소'});app.render();
     const inputs=[];function visit(n){if(!n)return;if(Array.isArray(n))return n.forEach(visit);if(n.type==='TextInput')inputs.push(n);visit(n.props?.children);}visit(app.render());inputs[1].props.onChangeText('둘째 방문지');app.render();
     assert.equal(app.find('Primary').props.disabled,false);await app.find('Primary').props.onPress();await app.settle();
-    assert.equal(app.uploads.length,2);assert.equal(app.uploads[0].lat,'35.3');assert.equal(app.uploads[0].roadAddress,'직접 고른 주소');
+    assert.equal(app.uploads.length,2);assert.equal(app.requests.filter(r=>r.url.endsWith('/photos/batch')).length,1,'selected photos commit in one request');assert.equal(app.uploads[0].lat,35.3);assert.equal(app.uploads[0].roadAddress,'직접 고른 주소');
     assert(app.uploads.every(body=>body.createdByUserId==='1' && body.groupId==='2'), 'photo registration preserves the uploader and selected workspace');
     await app.alerts.at(-1)[2].find(button=>button.text==='지도 보기').onPress();assert.equal(app.focused[0].length,2);assert.equal(app.props.visible,false);
     const fallback=screen(platform);fallback.render();await fallback.find('Modal').props.onShow();await fallback.settle();fallback.setPick({canceled:false,assets:[{uri:'file:///fallback.jpg',assetId:'original',exif:{}}]});await fallback.find('Primary').props.onPress();await fallback.settle();assert.equal(fallback.infoCalls(),1,'original GPS lookup works on both platforms');

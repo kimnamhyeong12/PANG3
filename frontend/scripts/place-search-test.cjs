@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 (async () => {
-  const code = fs.readFileSync(path.join(__dirname, '../utils/placeSearch.js'), 'utf8');
+  const code = fs.readFileSync(path.join(__dirname, '../utils/placeSearch.js'), 'utf8').replace("import { apiFetch as fetch } from './auth';", "const fetch = (...args) => globalThis.fetch(...args);");
   const { mergePlaceResults, explicitRegion, distanceMeters, isRegisteredPlace, searchPlaces, sheetDrag, isNearbyCategoryQuery, searchViewportPlaces } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
   assert.equal(explicitRegion('부산 동아대'), '부산'); assert.equal(explicitRegion('서울역'), '');
   const busan = { id: '1', place_name: '동아대학교 부민캠퍼스', address_name: '부산 서구 구덕로 225', x: '129.019', y: '35.103' };

@@ -86,7 +86,11 @@ export async function submitBulkRows({ rows, context, fetchImpl = apiFetch, onPr
       });
       let data;
       try { data = await response.json(); } catch { throw new Error(`서버 응답을 확인할 수 없습니다. (HTTP ${response.status})`); }
-      if (!response.ok) throw new Error(data?.message || `요청 실패 (HTTP ${response.status})`);
+      if (!response.ok) {
+        const error = new Error(data?.message || `요청 실패 (HTTP ${response.status})`);
+        error.definite = [400, 401, 403, 409, 413, 415, 422, 429].includes(response.status);
+        throw error;
+      }
       if (!validResponse(data, chunk)) throw new Error('서버의 등록 결과 형식이 올바르지 않습니다.');
       result.savedCount += data.savedCount;
       result.failedCount += data.failedCount;
@@ -94,10 +98,11 @@ export async function submitBulkRows({ rows, context, fetchImpl = apiFetch, onPr
       result.processedCount += chunk.length;
       result.pendingCount = rows.length - result.processedCount;
     } catch (error) {
-      result.unknownCount = chunk.length;
+      result.unknownCount = error.definite ? 0 : chunk.length;
+      if (error.definite) { result.failedCount += chunk.length; result.processedCount += chunk.length; }
       result.pendingCount = rows.length - offset - chunk.length;
       result.requestError = error?.message || '네트워크 요청 실패';
-      result.failures.push(...chunk.map(({ rowNumber }) => ({ rowNumber, reason: '저장 여부 확인 필요: ' + result.requestError })));
+      result.failures.push(...chunk.map(({ rowNumber }) => ({ rowNumber, reason: (error.definite ? '' : '저장 여부 확인 필요: ') + result.requestError })));
       result.failures.push(...rows.slice(offset + chunk.length).map(({ rowNumber }) => ({ rowNumber, reason: '앞선 요청 중단으로 미전송' })));
       onProgress?.({ ...result, failures: [...result.failures] });
       return result;

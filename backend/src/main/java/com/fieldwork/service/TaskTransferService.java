@@ -116,6 +116,7 @@ public class TaskTransferService {
 
     @Transactional
     public Map<String, Object> respond(Long groupId, Long requestId, Long recipientId, boolean accept) {
+        if (accept) taskService.lockCreator(recipientId);
         TaskTransferRequest request = requests.findByIdForUpdate(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("이관 요청을 찾을 수 없습니다."));
         if (!groupId.equals(request.getGroup().getGroupId())) {
@@ -155,6 +156,7 @@ public class TaskTransferService {
                 }
                 selected.add(task);
             }
+            taskService.requireDailyCapacity(recipientId, TaskService.today(), selected.size());
             for (Task task : selected) {
                 task.setCurrentAssignee(request.getRecipient());
                 task.setScheduledDate(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")));

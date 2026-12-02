@@ -18,8 +18,6 @@ import { API_BASE_URL } from '../utils/api';
 import { groupApi } from '../utils/groupApi';
 import { showAlert } from '../components/CustomAlert';
 
-const KAKAO_REST_API_KEY =
-  process.env.EXPO_PUBLIC_KAKAO_REST_API_KEY;
 
 /*
  * 좌표 -> 행정동 조회
@@ -27,10 +25,6 @@ const KAKAO_REST_API_KEY =
  * B = 법정동
  */
 const getAdministrativeRegion = async (lat, lng) => {
-  if (!KAKAO_REST_API_KEY) {
-    console.log('카카오 REST API 키가 없습니다.');
-    return null;
-  }
 
   try {
     const url =
@@ -40,7 +34,7 @@ const getAdministrativeRegion = async (lat, lng) => {
 
     const response = await fetch(url, {
       headers: {
-        Authorization: `KakaoAK ${KAKAO_REST_API_KEY}`,
+
       },
     });
 

@@ -7,30 +7,38 @@ const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const base = path.join(__dirname, '..');
 const cache = new Map();
+const nativeStyleSheet = require('./native-style-fixture.cjs');
 const Surface = ({ children }) => React.createElement('div', null, children);
 const InputSurface = ({ placeholder }) => React.createElement('input', { placeholder });
-class Value { constructor(value) { this.value = value; } setValue(value) { this.value = value; } stopAnimation(callback) { callback?.(this.value); } }
+class Value { interpolate({outputRange}) { return outputRange[0]; } constructor(value) { this.value = value; } setValue(value) { this.value = value; } stopAnimation(callback) { callback?.(this.value); } }
 const noOp = () => {};
 let searchSafeAreaEdges;
-const rn = { Animated: { Value, View: Surface, spring: () => ({ start: noOp }), timing: () => ({ start: noOp }) }, ActivityIndicator: Surface, BackHandler: { addEventListener: () => ({ remove: noOp }) }, FlatList: Surface, RefreshControl: Surface, Keyboard: { addListener: () => ({ remove: noOp }), dismiss: noOp }, KeyboardAvoidingView: Surface, Modal: ({ visible, children }) => visible ? React.createElement(Surface, null, children) : null, PanResponder: { create: () => ({ panHandlers: {} }) }, Platform: { OS: 'android' }, Pressable: Surface, ScrollView: Surface, Text: Surface, TextInput: Surface, TouchableOpacity: Surface, View: Surface, StyleSheet: { create: x => x, absoluteFill: {}, absoluteFillObject: {} } };
+const rn = { useWindowDimensions: () => ({width:400,height:800}), Animated: { Value, View: Surface, spring: () => ({ start: noOp }), timing: () => ({ start: noOp }) }, ActivityIndicator: Surface, BackHandler: { addEventListener: () => ({ remove: noOp }) }, FlatList: Surface, RefreshControl: Surface, Keyboard: { addListener: () => ({ remove: noOp }), dismiss: noOp }, KeyboardAvoidingView: Surface, Modal: ({ visible, children }) => visible ? React.createElement(Surface, null, children) : null, PanResponder: { create: () => ({ panHandlers: {} }) }, Platform: { OS: 'android' }, Pressable: Surface, ScrollView: Surface, Text: Surface, TextInput: Surface, TouchableOpacity: Surface, View: Surface, StyleSheet: { create: x => x, absoluteFill: {}, absoluteFillObject: {} } };
 function load(file) {
+  rn.StyleSheet = nativeStyleSheet;
   if (cache.has(file)) return cache.get(file);
   const exports = {}; cache.set(file, exports);
-  const source = babel.transformSync(fs.readFileSync(file, 'utf8'), { configFile: false, babelrc: false, plugins: [['@babel/plugin-transform-react-jsx', { runtime: 'automatic' }], '@babel/plugin-transform-modules-commonjs'] }).code;
+  const source = babel.transformSync(fs.readFileSync(file, 'utf8'), { configFile: false, babelrc: false, plugins: [[require.resolve('../node_modules/@babel/plugin-transform-react-jsx'), { runtime: 'automatic' }], require.resolve('../node_modules/@babel/plugin-transform-modules-commonjs')] }).code;
   const localRequire = name => {
     if (name === 'react') return React;
     if (name === 'react/jsx-runtime') return require(name);
     if (name === 'react-native') return rn;
     if (name === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({ top: 24, bottom: 24, left: 0, right: 0 }), SafeAreaView: ({ edges, children }) => { searchSafeAreaEdges = edges; return React.createElement(Surface, null, children); } };
+    if (name.endsWith('/localReports')) return { generateLocalReport: noOp, generateLocalReportHtml: noOp };
+    if (name === 'expo-file-system') return { File: class {}, Directory: class {}, Paths: {document:{uri:'file://test'},cache:{uri:'file://cache'}} };
+    if (name === 'expo-constants') return { executionEnvironment: 'bare' };
+    if (name === 'react-native-svg') return { __esModule: true, default: Surface, Path: Surface, Polyline: Surface, Circle: Surface };
     if (name === '@expo/vector-icons') return { Ionicons: Surface };
     if (name.includes('async-storage')) return { getItem: async () => null, setItem: async () => {} };
-    if (name.includes('kakao-navigation')) return { KakaoNavigationView: Surface, isKakaoNavigationAvailable: () => false, endRouteSession: noOp, wasRouteTaskRemoved: () => false };
+    if (name.includes('kakao-navigation')) return { KakaoNavigationView: Surface, isWalkingMapAvailable: () => false, isKakaoNavigationAvailable: () => false, endRouteSession: noOp, wasRouteTaskRemoved: () => false };
     if (name.includes('notificationService')) return { stopRouteNotification: noOp, updateRouteNotification: noOp };
     if (name.includes('busanDistricts')) return { BUSAN_DISTRICT_CODES: {} };
+    if (name.includes('PhotoUploadScreen') || name.includes('FacilityApplicationScreen')) return { __esModule: true, default: Surface };
     if (name.includes('BulkUploadModal')) return { __esModule: true, default: Surface };
     if (name.includes('CustomAlert')) return { showAlert: noOp };
-    if (name === '../utils/auth') return { apiFetch: noOp, localImageForEditing: async uri => uri, protectedImageSource: async uri => ({ uri }) };
+    if (name.endsWith('/auth')) return { liveSync: { subscribe: () => noOp }, apiFetch: noOp, localImageForEditing: async uri => uri, protectedImageSource: async uri => ({ uri }) };
     if (name.includes('KakaoMapWebView') || name.includes('VoiceTextInput') || name.includes('WorkplaceField')) return { __esModule: true, default: Surface };
+    if (name.endsWith('.json')) return JSON.parse(fs.readFileSync(path.resolve(path.dirname(file), name), 'utf8'));
     if (name.startsWith('.')) return load(path.resolve(path.dirname(file), name + '.js'));
     throw new Error('Unexpected dependency ' + name);
   };
@@ -40,7 +48,7 @@ function load(file) {
 const MapScreen = load(path.join(base, 'screens/MapScreen.js')).default;
 rn.TextInput = InputSurface;
 const html = renderToStaticMarkup(React.createElement(MapScreen, { user: { userId: 7, workSido: '부산광역시', workSigungu: '사상구' }, locations: [], routeSegments: [], groupAssignments: [] }));
-assert.ok(html.includes('방문지를 추가해주세요')); assert.ok(!html.includes('근무지')); assert.ok(html.includes('미처리 업무'));
+assert.ok(!html.includes('안내 시작'), 'an empty workspace has no route start action'); assert.ok(!html.includes('근무지')); assert.ok(html.includes('미처리 업무'));
 const { default: Search, HighlightedPlace } = load(path.join(base, 'components/PlaceSearchOverlay.js'));
 let searchContainerStyle;
 rn.KeyboardAvoidingView = ({ style, children }) => { searchContainerStyle = style; return React.createElement(Surface, null, children); };
@@ -99,25 +107,15 @@ const reportHtml = renderToStaticMarkup(React.createElement(ReportList, {
   onSelectionChange: () => selectionChanges++, onCreateReport: rows => { selectedRows = rows; },
 }));
 const checkboxes = controls.filter(control => control.accessibilityRole === 'checkbox');
-assert.equal(checkboxes[0].disabled, true);
-assert.equal(checkboxes[0].accessibilityState.checked, false, 'cached pre-work selection must not remain checked');
-assert.equal(checkboxes[1].disabled, false);
-assert.equal(checkboxes[2].disabled, false);
+assert.equal(checkboxes.length, 3);
+assert.ok(checkboxes.every(control => control.disabled && !control.accessibilityState.checked),
+  'status alone cannot enable downloads before the saved report has been verified');
 checkboxes[0].onPress();
 assert.equal(selectionChanges, 0, 'pre-work selection is guarded even if its handler is invoked');
-assert.ok(reportHtml.includes('10월 15일'));
-assert.ok(!reportHtml.includes('업무일'));
+for (const name of ['작업 전 장소','작업 중 장소','작업 후 장소']) assert.ok(reportHtml.includes(name));
 assert.ok(!reportHtml.includes('카드에서 숨길 주소'));
 assert.ok(!reportHtml.includes('카드에서 숨길 업무'));
-assert.ok(reportHtml.includes('작업 전 · 선택 불가'));
-assert.equal((reportHtml.match(/선택 불가/g) || []).length, 1, 'only pre-work rows carry the unavailable label');
-const isCreateReportButton = control => React.Children.toArray(control.children)
-  .some(child => /^\d+건 보고서 만들기$/.test(child.props?.children || ''));
-controls.find(isCreateReportButton).onPress();
-assert.deepEqual(selectedRows.map(row => row.id), [2, 3], 'cached pre-work IDs must not reach report creation');
-controls = [];
-renderToStaticMarkup(React.createElement(ReportList, { locations: reportLocations.slice(0, 1), selectedIds: [1] }));
-assert.equal(controls.find(isCreateReportButton).disabled, true);
+// Verified saved-report selection and download behavior is covered in report-selection-test.cjs.
 const GroupScreen = load(path.join(base, 'screens/GroupScreen.js')).default;
 const groupProps = { user: { userId: 7 }, activeGroup: { groupId: 1, groupName: '현장 그룹' }, onBack: noOp };
 const groupHtml = renderToStaticMarkup(React.createElement(GroupScreen, groupProps));

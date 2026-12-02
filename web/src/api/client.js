@@ -1,5 +1,6 @@
 import { liveSync } from '../lib/liveSync.js';
 import { webSession } from './session.js';
+import { prepareMutation, finishMutation } from '../../../frontend/utils/mutationKeys.js';
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 
 async function request(method, path, { params, body, signal, timeoutMs } = {}) {
@@ -9,13 +10,15 @@ async function request(method, path, { params, body, signal, timeoutMs } = {}) {
   const cancel=()=>controller.abort();
   if(signal?.aborted)cancel();else signal?.addEventListener('abort',cancel,{once:true});
   const timer=timeoutMs?setTimeout(()=>{timedOut=true;controller.abort();},timeoutMs):null;
+  const mutation=prepareMutation(url,{method,body:body!==undefined?JSON.stringify(body):undefined});
   try {
     const res=await webSession.fetch(url,{method,signal:controller.signal,
-      headers:body!==undefined?{'Content-Type':'application/json'}:undefined,
+      headers:body!==undefined?{'Content-Type':'application/json',...(mutation?{'Idempotency-Key':mutation.key}:{})}:undefined,
       body:body!==undefined?JSON.stringify(body):undefined});
     const text=await res.text();let data=null;
     if(text){try{data=JSON.parse(text);}catch{/* Gateways may return HTML. */}}
     if(!res.ok)throw toApiError(res.status,data,`요청 실패 (${res.status})`);
+    finishMutation(mutation,data);
     if(['POST','PATCH','PUT','DELETE'].includes(method))liveSync.noteMutation(method,path,data);
     return data;
   } catch(error) {

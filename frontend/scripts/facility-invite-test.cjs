@@ -14,6 +14,7 @@ for(const value of [`https://attacker.test/join/${token}`,`http://pinwork.co.kr/
 
 function screen() {
   const slots=[],effects=[],calls=[];let cursor=0,tree,noGps=false,canceled=false,denied=false;
+  const liveListeners=new Set();
   const react={
     useState(initial){const i=cursor++;slots[i]??={value:typeof initial==='function'?initial():initial};return [slots[i].value,v=>{slots[i].value=typeof v==='function'?v(slots[i].value):v;}];},
     useRef(initial){return slots[cursor++]??={current:initial};},
@@ -23,6 +24,7 @@ function screen() {
   const native={StyleSheet:{create:v=>v},Platform:{OS:'android',Version:35},Keyboard:{dismiss(){}},PermissionsAndroid:{check:async()=>!denied,request:async()=>denied?'denied':'granted',RESULTS:{GRANTED:'granted'}}};
   for(const name of ['ActivityIndicator','Image','KeyboardAvoidingView','Modal','ScrollView','Text','TextInput','TouchableOpacity','View'])native[name]=name;
   const deps={react,'react-native':native,'@expo/vector-icons':{Ionicons:'Icon'},'react-native-safe-area-context':{SafeAreaProvider:'Provider',SafeAreaView:'SafeArea'},
+    '../utils/useLiveRevision':load('../utils/useLiveRevision.js',{react,'./auth':{liveSync:{subscribe(listener){liveListeners.add(listener);return()=>liveListeners.delete(listener);}}}}),
     'expo-image-picker':{},'expo-document-picker':{getDocumentAsync:async options=>{calls.push({pickerOptions:options});return {canceled,assets:[{uri:'content://documents/photo1',name:'original.jpg'}]};}},'../modules/kakao-navigation':{readFacilityOriginalPhoto:async uri=>{calls.push({nativePhotoUri:uri});if(noGps)throw new Error('위치정보가 있는 원본 사진을 선택해 주세요.');return {uri:'file:///original.jpg',fileName:'original.jpg',exif:{GPSLatitude:35.1,GPSLongitude:129.2}};}},'expo-media-library/legacy':{},'expo-constants':{},'react-native-webview':{WebView:'WebView'},'expo-file-system':{File:class{size=200;}},
     '../components/ui':{ScreenHeader:'Header',PrimaryButton:'Action',SecondaryButton:'Action'},'../components/ReportDatePicker':'Calendar',
     '../utils/photoPermissions':{requestPhotoPermissions:async()=>({pickerAllowed:true})},'../utils/photoMetadata':{resolvePhotoMetadata:async asset=>noGps?{error:'GPS 없음'}:{...asset,lat:35.1,lng:129.2}},
@@ -37,7 +39,7 @@ function screen() {
   const text=n=>typeof n==='string'?n:Array.isArray(n)?n.map(text).join(''):n?.props?text(n.props.children):'';
   const button=label=>nodes().find(n=>n.props?.title===label)||nodes().find(n=>n.type==='TouchableOpacity'&&text(n).includes(label));
   async function settle(){for(let i=0;i<8;i++){await Promise.resolve();render();}}
-  render();return {render,nodes,button,text:()=>text(tree),calls,settle,noGps:()=>{noGps=true;},cancel:()=>{canceled=true;},deny:()=>{denied=true;}};
+  render();return {render,nodes,button,text:()=>text(tree),calls,settle,emit:topics=>liveListeners.forEach(listener=>listener({topics})),noGps:()=>{noGps=true;},cancel:()=>{canceled=true;},deny:()=>{denied=true;}};
 }
 (async()=>{
   const app=screen();
@@ -74,6 +76,13 @@ function screen() {
     assert.equal(submitted.path,'/api/facility-applications');assert.equal(submitted.options.body.parts.length,2);assert.equal(typeof submitted.options.body.parts[1][1].bytes,'function','photo uses an Expo File-readable part');
     const application=JSON.parse(submitted.options.body.parts[0][1]);assert.equal(application.name,'공원 소화전');assert.equal(application.kind,'소화전');assert.equal(application.detailLocation,'','optional location can be empty');assert.equal(application.consent,true);assert.ok(!('photoLat' in application),'server must derive GPS from original bytes');
     assert.ok(app.calls.some(call=>call.path?.includes('?page=0')),'submission opens own history');
+    const historyReads=()=>app.calls.filter(call=>call.path?.startsWith('/api/facility-applications?page=')).length;
+    const before=historyReads();
+    app.emit(['tasks']);await app.settle();assert.equal(historyReads(),before,'unrelated updates do not reload application history');
+    for(const topic of ['applications','facilities','resync']) {
+      const previous=historyReads();app.emit([topic]);await app.settle();
+      assert.equal(historyReads(),previous+1,`${topic} update reloads application history once`);
+    }
     const bad=screen();bad.noGps();await bad.button('시설물 원본 사진 선택').props.onPress();await bad.settle();assert.ok(!bad.button('원본 목록에서 다시 선택'),'no empty gallery fallback');assert.ok(bad.text().includes('위치정보가 있는 원본 사진을 선택해 주세요.'));assert.ok(!bad.nodes().some(n=>n.type==='WebView'));
     assert.equal(bad.nodes().find(n=>n.props?.accessibilityRole==='alert').props.style.color,'#E34D59','only the separate error is red');
     const cancel=screen();cancel.cancel();await cancel.button('시설물 원본 사진 선택').props.onPress();await cancel.settle();assert.ok(!cancel.calls.some(call=>call.nativePhotoUri),'cancel does not read a file');

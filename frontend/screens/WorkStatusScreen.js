@@ -1,3 +1,4 @@
+import { apiFetch as fetch } from '../utils/auth';
 import useLiveRevision from '../utils/useLiveRevision';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -20,7 +21,6 @@ import { buildMemberColors } from '../utils/memberColors';
 import { stableMapViewportSource } from '../utils/stableMapViewport';
 import GroupDashboardScreen from './GroupDashboardScreen';
 
-const KAKAO_REST_API_KEY = process.env.EXPO_PUBLIC_KAKAO_REST_API_KEY;
 const KAKAO_JAVASCRIPT_KEY =
   process.env.EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY ||
   process.env.EXPO_PUBLIC_KAKAO_MAP_API_KEY;
@@ -137,11 +137,11 @@ export default function WorkStatusScreen({ user, group, assignments = [], onBack
     setDistrictView(null); setFocusedAreaBounds(null); setSelectedAreaKey(null);
     const sido = group?.regionSido || user?.workSido || '';
     const district = group?.regionSigungu || user?.workSigungu;
-    if (!district || !KAKAO_REST_API_KEY) return;
+    if (!district) return;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     fetch(`https://dapi.kakao.com/v2/local/search/address.json?query=${encodeURIComponent(`${sido} ${district}`)}`, {
-      signal: controller.signal, headers: { Authorization: `KakaoAK ${KAKAO_REST_API_KEY}` },
+      signal: controller.signal, headers: { },
     }).then(response => response.ok ? response.json() : null).then(data => {
       const point = data?.documents?.[0];
       if (active && point && Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y))) {
@@ -212,7 +212,6 @@ export default function WorkStatusScreen({ user, group, assignments = [], onBack
     let cancelled = false;
     const resolveAreas = async () => {
       const source = Array.isArray(assignments) ? assignments : [];
-      if (!KAKAO_REST_API_KEY) { setResolvedAssignments(source); return; }
       const cache = new Map();
       const enriched = await Promise.all(source.map(async (item) => {
         if (item.adminDong || item.admin_dong) return item;
@@ -221,7 +220,7 @@ export default function WorkStatusScreen({ user, group, assignments = [], onBack
         const key = `${lat},${lng}`;
         if (!cache.has(key)) cache.set(key, (async () => {
           try {
-            const response = await fetch(`https://dapi.kakao.com/v2/local/geo/coord2regioncode.json?x=${encodeURIComponent(lng)}&y=${encodeURIComponent(lat)}`, { headers: { Authorization: `KakaoAK ${KAKAO_REST_API_KEY}` } });
+            const response = await fetch(`https://dapi.kakao.com/v2/local/geo/coord2regioncode.json?x=${encodeURIComponent(lng)}&y=${encodeURIComponent(lat)}`, { headers: { } });
             if (!response.ok) return null;
             const data = await response.json();
             return data.documents?.find((v) => v.region_type === 'H')?.region_3depth_name || null;

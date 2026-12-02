@@ -71,13 +71,13 @@ export function promoteVisit(rows, key) {
   return numberVisitOrder([target, ...rows.filter((row) => row !== target && !isVisitComplete(row)), ...rows.filter(isVisitComplete)]);
 }
 
-// Explicitly choosing a new first stop recalculates locally; ordinary starts preserve order.
+// Choosing a first stop promotes only that stop; optimization requires its own button.
 export function selectFirstVisitOrder(rows, key, returnLocation = null) {
   const sorted = [...rows].sort((a, b) =>
     (Number(a.markerNumber) || Infinity) - (Number(b.markerNumber) || Infinity));
   const target = sorted.find(row => locationKey(row) === key && !isVisitComplete(row));
   if (!target || sorted.find(row => !isVisitComplete(row)) === target) return rows;
-  return recommendVisitOrder(sorted, target, key, returnLocation);
+  return promoteVisit(sorted, key);
 }
 
 export const visitSetKey = (rows) => JSON.stringify(rows.map((row) => [

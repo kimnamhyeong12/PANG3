@@ -47,14 +47,14 @@ import {
 import { isRegisteredPlace, placeLocation, searchViewportPlaces } from '../utils/placeSearch';
 import { remainingRouteProgress, routeCompletion, routeTrafficRail } from '../utils/routeProgress';
 import { locationKey } from '../utils/routeSession';
-import { hasVisitCoordinates, visitDistance, numberVisitOrder, selectFirstVisitOrder, recommendVisitOrder, visitSetKey } from '../utils/visitOrder';
-import { onlyRemovedVisits, pendingCoordinates, stableVisitOrder } from '../utils/recommendationReuse';
+import { hasVisitCoordinates, visitDistance, numberVisitOrder, selectFirstVisitOrder, visitSetKey } from '../utils/visitOrder';
+import { stableVisitOrder } from '../utils/recommendationReuse';
+import { assertVisitCapacity } from '../utils/dailyVisitLimit';
 // 엑셀,csv 데이터 업로드
 import BulkUploadModal from '../components/BulkUploadModal';
 import PhotoUploadScreen from './PhotoUploadScreen';
 import FacilityApplicationScreen from './FacilityApplicationScreen';
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
-const KAKAO_REST_API_KEY = process.env.EXPO_PUBLIC_KAKAO_REST_API_KEY;
 const EMPTY_MARKERS = [];
 const dongName = (value) => String(value || '').trim().split(/\s+/).pop().replace(/제(?=\d+동$)/, '') || '';
 const PUBLIC_FACILITY_CATEGORIES = [
@@ -194,6 +194,7 @@ function NormalMapScreen({
   const [previewDetailView, setPreviewDetailView] = useState(false);
   const previewRequestRef = useRef(0);
   const guideRequestRef = useRef(0);
+  const approachPromptRef = useRef(null);
   const orderSetRef = useRef(null);
   const workspaceScopeRef = useRef(null);
   const [currentLocation, setCurrentLocation] = useState(null);
@@ -247,12 +248,12 @@ function NormalMapScreen({
     return () => clearInterval(timer);
   }, [isActive, isGuiding]);
   useEffect(() => {
-    if (!isActive || !isGuiding || !currentAddressCell || !KAKAO_REST_API_KEY) return;
+    if (!isActive || !isGuiding || !currentAddressCell) return;
     let active = true;
     const controller = new AbortController();
     setGuideCurrentAddress('');
     fetch(`https://dapi.kakao.com/v2/local/geo/coord2address.json?x=${encodeURIComponent(currentLocation.lng)}&y=${encodeURIComponent(currentLocation.lat)}`, {
-      signal: controller.signal, headers: { Authorization: `KakaoAK ${KAKAO_REST_API_KEY}` },
+      signal: controller.signal, headers: { },
     }).then(response => response.ok ? response.json() : null).then(data => {
       if (active) setGuideCurrentAddress(data?.documents?.[0]?.road_address?.address_name || data?.documents?.[0]?.address?.address_name || '');
     }).catch(() => {});
@@ -374,12 +375,12 @@ function NormalMapScreen({
   }, [user?.userId, user?.workplaceAddress, user?.workplaceLat, user?.workplaceLng]);
 
   useEffect(() => {
-    if (!mapSelectMode || !directCenter || !KAKAO_REST_API_KEY) return undefined;
+    if (!mapSelectMode || !directCenter) return undefined;
     let cancelled = false;
     setCenterAddress('주소 확인 중...');
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`https://dapi.kakao.com/v2/local/geo/coord2address.json?x=${encodeURIComponent(directCenter.lng)}&y=${encodeURIComponent(directCenter.lat)}`, { headers: { Authorization: `KakaoAK ${KAKAO_REST_API_KEY}` } });
+        const response = await fetch(`https://dapi.kakao.com/v2/local/geo/coord2address.json?x=${encodeURIComponent(directCenter.lng)}&y=${encodeURIComponent(directCenter.lat)}`, { headers: { } });
         if (!response.ok) throw new Error('주소 조회 실패');
         const data = await response.json();
         if (!cancelled) setCenterAddress(data.documents?.[0]?.road_address?.address_name || data.documents?.[0]?.address?.address_name || '주소를 확인할 수 없습니다.');
@@ -751,11 +752,10 @@ function NormalMapScreen({
       const personalWorkspace = Boolean(
         activeGroup?.personalWorkspace || activeGroup?.personal || activeGroup?.workspaceType === 'PERSONAL'
       );
-      for (const item of selectedItems) {
-        const response = await fetch(`${API_BASE_URL}/api/locations`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+      assertVisitCapacity(markers.length, selectedItems.length);
+      const response = await fetch(`${API_BASE_URL}/api/locations/batch`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(selectedItems.map(item => ({
             detailAddress: item.detailAddress,
             roadAddress: item.roadAddress,
             lat: item.lat,
@@ -768,11 +768,13 @@ function NormalMapScreen({
             createdByUserId: user?.userId,
             groupId: activeGroup.groupId,
             deferAssignment: !personalWorkspace,
-          }),
-        });
-        const text = await response.text();
-        if (!response.ok) throw new Error(text || '공공시설물 방문지 등록 실패');
-        const saved = JSON.parse(text);
+          }))),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.message || '공공시설물 방문지 등록 실패');
+      if (!Array.isArray(result) || result.length !== selectedItems.length) throw new Error('등록 결과를 지도에서 확인해 주세요.');
+      for (let index = 0; index < selectedItems.length; index++) {
+        const item = selectedItems[index], saved = result[index];
         registered.push({
           ...saved,
           id: saved.id ?? saved.taskId ?? saved.task_id,
@@ -920,9 +922,6 @@ function NormalMapScreen({
   };
 
   const getAdministrativeRegion = async (lat, lng) => {
-    if (!KAKAO_REST_API_KEY) {
-      throw new Error('카카오 REST API 키가 없습니다.');
-    }
 
     const url =
       'https://dapi.kakao.com/v2/local/geo/coord2regioncode.json' +
@@ -931,7 +930,7 @@ function NormalMapScreen({
 
     const response = await fetch(url, {
       headers: {
-        Authorization: `KakaoAK ${KAKAO_REST_API_KEY}`,
+
       },
     });
 
@@ -959,6 +958,7 @@ function NormalMapScreen({
 
   const addLocation = async () => {
     if (registrationBusyRef.current) return;
+    if (markers.length >= 10) { showAlert('방문지 등록 제한', '하루 방문지는 최대 10개까지 등록할 수 있습니다.'); return; }
     if (!searchedPlace) {
       showAlert('위치 필요', '먼저 위치를 선택하세요.');
       return;
@@ -1155,7 +1155,7 @@ function NormalMapScreen({
     }
     const res = await fetch(`${API_BASE_URL}/api/routes/segment`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(mode === 'walk' ? { 'X-Kakao-Walk-Key': KAKAO_REST_API_KEY || '' } : {}) },
+      headers: { 'Content-Type': 'application/json',  },
       body: JSON.stringify({ start: startLocation, end: endLocation, transportMode: mode }),
     });
     const text = await res.text();
@@ -1220,62 +1220,73 @@ function NormalMapScreen({
     };
   }, [scopeKey]);
 
+  const optimizationCache = useRef(new Map());
+  const optimizationRequest = useRef({ version: 0, controller: null, busy: false });
+  const optimizationInput = `${scopeKey}:${membershipKey}:${returnOrderKey}:${transportMode}:${recommendationPinnedKey || ''}`;
   useEffect(() => {
-    if (!isActive || !locationReady) return;
-    const pinnedKey = recommendationPinnedKey;
-    const recommendationKey = `${scopeKey}:${membershipKey}:${returnOrderKey}:${transportMode}:${pinnedKey || ''}:${guidanceRecommendationToken}`;
-    if (orderSetRef.current === recommendationKey) return;
-    orderSetRef.current = recommendationKey;
-    const inputKey = `${scopeKey}:${returnOrderKey}:${transportMode}`;
-    const coordinates = pendingCoordinates(locations || []);
-    const previous = previousRecommendationInput.current;
-    const guidanceStart = Boolean(guidanceRecommendationToken && sentGuidanceRecommendation.current !== guidanceRecommendationToken);
-    previousRecommendationInput.current = { key: inputKey, coordinates };
+    optimizationRequest.current.controller?.abort();
+    optimizationRequest.current.version++;
+    optimizationRequest.current.busy = false;
+    setRecommendationBusy(false);
+    // Preserve existing order on additions, deletions, completion, GPS and tab changes.
+    // Readiness here is only for showing the next existing visit after a report.
+    setRecommendationReadyKey(`${scopeKey}:${membershipKey}:${returnOrderKey}:${transportMode}::${guidanceRecommendationToken}`);
+    setLocations?.(rows => stableVisitOrder(Array.isArray(rows) ? rows : locations || [], recommendationPinnedKey));
+    return () => { optimizationRequest.current.controller?.abort(); optimizationRequest.current.version++; };
+  }, [optimizationInput, isActive, isGuiding]);
+
+  const optimizeVisits = async () => {
     const pending = (locations || []).filter(row => !isCompleted(row));
-    const unchangedStops = previous && Object.keys(previous.coordinates).length === Object.keys(coordinates).length && Object.entries(coordinates).every(([key, value]) => previous.coordinates[key] === value);
-    if (pending.length && pending.every(row => row.visitOrderVersion === 2 && Number(row.markerNumber) > 0) && (!previous || unchangedStops)) {
-      setRecommendationBusy(false); setRecommendationReadyKey(recommendationKey); return;
-    }
-    if (!guidanceStart && (pending.length <= 1 ||
-        (previous?.key === inputKey && onlyRemovedVisits(previous.coordinates, coordinates)))) {
-      setLocations?.(rows => stableVisitOrder(Array.isArray(rows) ? rows : locations || [], pinnedKey));
-      setRecommendationBusy(false); setRecommendationReadyKey(recommendationKey); return;
-    }
-    let active = true;
+    if (optimizationRequest.current.busy || !isActive || isGuiding || pending.length < 2) return;
+    if (!hasVisitCoordinates(currentLocation)) { showAlert('현재 위치 확인 중', '현재 위치를 확인한 뒤 경로최적화를 눌러 주세요.'); return; }
+    const origin = { lat: Number(currentLocation.lat), lng: Number(currentLocation.lng) };
+    const cacheKey = `${koreaDay()}:${optimizationInput}`;
+    const request = ++optimizationRequest.current.version;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 35000);
-    setRecommendationReadyKey('');
+    optimizationRequest.current.controller = controller;
+    optimizationRequest.current.busy = true;
     setRecommendationBusy(true);
-    setLocations?.((previous) => {
-      const rows = Array.isArray(previous) ? previous : locations || [];
-      return rows.some(row => !isCompleted(row) && Number(row.markerNumber) > 0)
-        ? stableVisitOrder(rows, pinnedKey) : recommendVisitOrder(rows, currentLocation, pinnedKey, recommendationReturn);
-    });
-    if (!pending.length) { clearTimeout(timer); setRecommendationBusy(false); setRecommendationReadyKey(recommendationKey); return; }
-    const requestTimer = setTimeout(() => { fetch(`${API_BASE_URL}/api/routes/order`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', ...(transportMode === 'walk' ? { 'X-Kakao-Walk-Key': KAKAO_REST_API_KEY || '' } : {}) }, signal: controller.signal,
-      body: JSON.stringify({ currentLocation, locations: pending, returnLocation: recommendationReturn,
-        pinnedKey, transportMode, cacheScope: scopeKey, guidanceStart }),
-    }).then(async response => {
-      if (!response.ok) throw new Error('추천 순서를 불러오지 못했습니다.');
-      const result = await response.json();
-      if (!active || orderSetRef.current !== recommendationKey || !Array.isArray(result.optimizedLocations)) return;
-      if (guidanceStart && result.basis !== 'distance') sentGuidanceRecommendation.current = guidanceRecommendationToken;
-      const keys = result.optimizedLocations.map(locationKey);
-      if (keys.length !== pending.length || new Set(keys).size !== pending.length ||
-          pending.some(row => !keys.includes(locationKey(row))) || (pinnedKey && keys[0] !== pinnedKey)) return;
-      if (result.basis === 'roadDuration') setLocations?.(previous => {
-        const rows = Array.isArray(previous) ? previous : locations || [];
-        const byKey = new Map(rows.map(row => [locationKey(row), row]));
-        return numberVisitOrder([...keys.map(key => byKey.get(key)).filter(Boolean), ...rows.filter(isCompleted)]);
+    const timer = setTimeout(() => controller.abort(), 35000);
+    try {
+      const cached = optimizationCache.current.get(cacheKey);
+      const reuse = cached && visitDistance(cached.origin, origin) <= 100;
+      let result = reuse ? cached.result : null;
+      if (!result) {
+        const response = await fetch(`${API_BASE_URL}/api/routes/order`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
+          body: JSON.stringify({ currentLocation: origin, locations: pending, returnLocation: recommendationReturn,
+            pinnedKey: recommendationPinnedKey, transportMode, cacheScope: scopeKey, guidanceStart: true }),
+        });
+        if (!response.ok) throw new Error('경로최적화를 완료하지 못했습니다. 다시 눌러 주세요.');
+        result = await response.json();
+      }
+      if (request !== optimizationRequest.current.version || controller.signal.aborted) return;
+      const keys = result?.optimizedLocations?.map(locationKey);
+      if (!Array.isArray(keys) || keys.length !== pending.length || new Set(keys).size !== pending.length ||
+          pending.some(row => !keys.includes(locationKey(row))) ||
+          (recommendationPinnedKey && keys[0] !== recommendationPinnedKey)) throw new Error('최적화 결과를 확인하지 못했습니다. 다시 눌러 주세요.');
+      // Reuse never moves the circle's center. Only a successful new calculation
+      // establishes a new origin, so repeated short moves cannot drift the radius.
+      if (!reuse) optimizationCache.current.set(cacheKey, { origin, result });
+      if (optimizationCache.current.size > 20) optimizationCache.current.delete(optimizationCache.current.keys().next().value);
+      setLocations?.(rows => {
+        const latest = Array.isArray(rows) ? rows : locations || [];
+        const byKey = new Map(latest.map(row => [locationKey(row), row]));
+        return numberVisitOrder([...keys.map(key => byKey.get(key)).filter(Boolean), ...latest.filter(isCompleted)]);
       });
       setRecommendationBasis(result.basis === 'roadDuration' ? 'roadDuration' : 'distance');
-    }).catch(() => { /* The visible distance recommendation remains available. */ })
-      .finally(() => { clearTimeout(timer); if (active) { setRecommendationBusy(false); setRecommendationReadyKey(recommendationKey); } }); }, 200);
-    return () => { active = false; clearTimeout(requestTimer); clearTimeout(timer); controller.abort(); orderSetRef.current = null; };
-    // Ending guidance leaves the selected first stop and this request intact.
-    // Membership, selected stop, mode or workspace changes still cancel stale work.
-  }, [isActive, membershipKey, locationReady, scopeKey, returnOrderKey, transportMode, recommendationPinnedKey, guidanceRecommendationToken]);
+    } catch (error) {
+      if (request === optimizationRequest.current.version && !controller.signal.aborted)
+        showAlert('경로최적화 실패', error.message || '다시 시도해 주세요.');
+      else if (request === optimizationRequest.current.version)
+        showAlert('경로최적화 시간 초과', '잠시 후 다시 눌러 주세요.');
+    } finally {
+      clearTimeout(timer);
+      if (request === optimizationRequest.current.version) {
+        optimizationRequest.current.busy = false; setRecommendationBusy(false);
+      }
+    }
+  };
 
   const clearGuidance = () => {
     savedRouteOnlyRef.current = false;
@@ -1370,9 +1381,9 @@ function NormalMapScreen({
       const text = await latest.text();
       const report = text.trim() ? JSON.parse(text) : null;
       let address = report?.locationAddress || target.roadAddress || target.detailAddress || '';
-      if (KAKAO_REST_API_KEY) {
+      {
         try {
-          const response = await fetch(`https://dapi.kakao.com/v2/local/geo/coord2address.json?x=${point.lng}&y=${point.lat}`, { headers: { Authorization: `KakaoAK ${KAKAO_REST_API_KEY}` } });
+          const response = await fetch(`https://dapi.kakao.com/v2/local/geo/coord2address.json?x=${point.lng}&y=${point.lat}`, { headers: { } });
           if (response.ok) {
             const data = await response.json();
             address = data.documents?.[0]?.road_address?.address_name || data.documents?.[0]?.address?.address_name || address;
@@ -1702,6 +1713,19 @@ function NormalMapScreen({
             const data = event.nativeEvent;
             if (data?.destinationKey !== activeSegment?.destinationKey || !Number.isFinite(data.distance) || !Number.isFinite(data.duration) || data.distance < 0 || data.duration < 0) return;
             setNativeProgress(data);
+            const target = activeTarget;
+            const promptKey = `${guideRequestRef.current}:${data.destinationKey}`;
+            if (data.distance <= 100 && data.locationValid === true && target && !target.isReturnLocation && approachPromptRef.current !== promptKey) {
+              approachPromptRef.current = promptKey;
+              showAlert('목적지 근처입니다', '안전하게 정차한 뒤 작업 기록을 시작할 수 있어요.', [
+                { text: '계속 안내', style: 'cancel' },
+                { text: '작업 기록 작성', onPress: () => {
+                  if (liveVisitsRef.current.some(item => locationKey(item) === locationKey(target))) {
+                    clearGuidance(); onLocationClick?.(target, 'report');
+                  }
+                } },
+              ]);
+            }
           }}
           onSafetyUpdate={(event) => {
             const data = event.nativeEvent;
@@ -1871,10 +1895,21 @@ function NormalMapScreen({
         </View>}
 
 
-        <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 42, paddingHorizontal: 8 }} onPress={() => setVisitListOpen(!visitListOpen)} accessibilityLabel={visitListOpen ? "방문지 목록 접기" : "방문지 목록 펼치기"}>
-          <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>방문지 {markers.length}개</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text style={{ color: colors.primary }}>{visitListOpen ? '접기' : '펼치기'}</Text><Ionicons name={visitListOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.primary}/></View>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 8 }}
+            onPress={() => setVisitListOpen(!visitListOpen)} accessibilityRole="button"
+            accessibilityState={{ expanded: visitListOpen }} accessibilityLabel={visitListOpen ? '방문지 목록 접기' : '방문지 목록 펼치기'}>
+            <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>방문지 {markers.length}개</Text>
+            <Ionicons name={visitListOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="경로최적화"
+            accessibilityState={{ disabled: recommendationBusy || markers.filter(row => !isCompleted(row)).length < 2, busy: recommendationBusy }}
+            disabled={recommendationBusy || markers.filter(row => !isCompleted(row)).length < 2}
+            onPress={optimizeVisits} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center',
+              opacity: recommendationBusy || markers.filter(row => !isCompleted(row)).length < 2 ? 0.4 : 1 }}>
+            {recommendationBusy ? <ActivityIndicator color={colors.primary} /> : <Text style={{ color: colors.primary, fontWeight: '700' }}>경로최적화</Text>}
+          </TouchableOpacity>
+        </View>
 
         {visitListOpen && markers.length > 0 && (
           <View style={styles.visitListCard}>
@@ -2309,6 +2344,7 @@ function NormalMapScreen({
         focusPlaces([placeLocation(place)]);
       }} onAdd={addSearchPlace} />}
       {!isGuiding && !searchOpen && !mapSelectMode && !searchedPlace && !coordSheetOpen && !pendingOpen && !dongOpen && !(publicFacilityMode && publicSheetOpen) && !resultsMode && <RegistrationFab
+        guideEnabled={isActive} guideUserId={user?.userId}
         open={addMenuOpen} onClose={() => setAddMenuOpen(false)} onToggle={() => setAddMenuOpen(value => !value)}
         bottom={cardTarget ? bottomOverlayHeight + 23 : 23}
         items={[
@@ -2331,6 +2367,7 @@ function NormalMapScreen({
       </Modal>
       <PhotoUploadScreen
         visible={photoUploadOpen && isActive}
+        currentVisitCount={markers.length}
         onHome={onPhotoUploadHome}
         userId={user?.userId}
         groupId={activeGroup?.groupId ?? null}
@@ -2340,13 +2377,14 @@ function NormalMapScreen({
         apiBaseUrl={API_BASE_URL}
         onClose={() => setPhotoUploadOpen(false)}
       />
-      <ProjectBrowser visible={projectOpen && isActive} userId={user?.userId} groupId={activeGroup?.groupId} personal={Boolean(activeGroup?.personal || activeGroup?.personalWorkspace || activeGroup?.workspaceType === 'PERSONAL')} selectOnly={projectSelectOnly} selectedId={selectedProject?.projectId}
+      <ProjectBrowser currentVisitCount={markers.length} visible={projectOpen && isActive} userId={user?.userId} groupId={activeGroup?.groupId} personal={Boolean(activeGroup?.personal || activeGroup?.personalWorkspace || activeGroup?.workspaceType === 'PERSONAL')} selectOnly={projectSelectOnly} selectedId={selectedProject?.projectId}
         onClose={() => setProjectOpen(false)} onSelect={p => { setSelectedProject(p); setProjectOpen(false); }}
         onRegistered={rows => { if (!previewOnlyRegistrations) setLocations?.(old => [...(old || []), ...rows]); onDataChanged?.(); setProjectMarkers([]); focusPlaces(rows); }}
         onShowPlaces={rows => { setProjectMarkers(rows.map(p => ({ ...p, id: `project-place:${p.placeId}`, isProjectPlace: true, markerLabel: '·', status: 'pending' }))); focusPlaces(rows); }} />
       <Modal visible={categoryPickerOpen} transparent animationType="fade" onRequestClose={() => setCategoryPickerOpen(false)}><Pressable onPress={() => setCategoryPickerOpen(false)} style={{ flex: 1, backgroundColor: '#10285B55', justifyContent: 'center', padding: 36 }}><View style={{ backgroundColor: colors.surface, borderRadius: 16, padding: 18 }}>{['', '점검', '공사', '안전', '환경', '민원'].map(item => <TouchableOpacity key={item} onPress={() => { setTask(item); setCategoryPickerOpen(false); }} style={{ padding: 16 }}><Text style={{ color: colors.text }}>{item || '선택 안 함'}</Text></TouchableOpacity>)}</View></Pressable></Modal>
       {bulkUploadOpen && <BulkUploadModal
         visible={bulkUploadOpen}
+        currentVisitCount={markers.length}
         userId={user?.userId}
         groupId={activeGroup?.groupId ?? null}
         onDataChanged={onDataChanged}

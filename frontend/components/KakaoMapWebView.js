@@ -17,8 +17,6 @@ import {
 import { WebView } from "react-native-webview";
 import { showAlert } from './CustomAlert';
 
-const KAKAO_REST_API_KEY =
-  process.env.EXPO_PUBLIC_KAKAO_REST_API_KEY;
 
 const KAKAO_JAVASCRIPT_KEY =
   process.env.EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY ||
@@ -3660,7 +3658,7 @@ export default function KakaoMapWebView({
    */
 
   if (
-    !KAKAO_REST_API_KEY ||
+
     !KAKAO_JAVASCRIPT_KEY
   ) {
     return (
@@ -3682,10 +3680,7 @@ export default function KakaoMapWebView({
             styles.placeholderDesc
           }
         >
-          frontend/.env에
-          EXPO_PUBLIC_KAKAO_REST_API_KEY와
-          EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY를
-          설정해주세요.
+          지도를 준비 중입니다. 잠시 후 다시 열어 주세요.
         </Text>
       </View>
     );

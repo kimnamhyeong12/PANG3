@@ -50,7 +50,7 @@ export default function FacilityApplicationScreen({ user, onClose, onSubmitted }
     if(item.error)throw new Error('사진의 촬영 위치를 확인하지 못했습니다. 위치정보가 있는 원본 사진을 선택해 주세요.');
     const validated=validateFile(item);setPhoto(validated);setAddress('');
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
-    try{setAddress(await photoAddress(item.lat,item.lng,{fetchImpl:apiFetch,key:process.env.EXPO_PUBLIC_KAKAO_REST_API_KEY,signal:controller.signal}));}catch{}finally{clearTimeout(timer);}
+    try{setAddress(await photoAddress(item.lat,item.lng,{fetchImpl:apiFetch,signal:controller.signal}));}catch{}finally{clearTimeout(timer);}
   };
   const pick=async()=>{
     if(lock.current)return;lock.current=true;setBusy(true);setPhotoError('');

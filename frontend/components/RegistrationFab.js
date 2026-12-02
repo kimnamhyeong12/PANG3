@@ -2,8 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/design';
+import FeatureGuide from './FeatureGuide';
 
-export default function RegistrationFab({ open, onToggle, onClose, items, bottom = 24 }) {
+export default function RegistrationFab({ open, onToggle, onClose, items, bottom = 24, guideEnabled = false, guideUserId }) {
+  const addButtonRef = useRef(null);
   const progress = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = useState(open);
   const { height: windowHeight } = useWindowDimensions();
@@ -41,9 +43,12 @@ export default function RegistrationFab({ open, onToggle, onClose, items, bottom
         </ScrollView>
       </View>
     </>}
-    <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={open ? '등록 메뉴 닫기' : '방문지 등록 메뉴 열기'} accessibilityState={{ expanded: open }} style={[styles.fab, { bottom }]}>
+    <Pressable ref={addButtonRef} collapsable={false} onPress={onToggle} accessibilityRole="button" accessibilityLabel={open ? '등록 메뉴 닫기' : '방문지 등록 메뉴 열기'} accessibilityState={{ expanded: open }} style={[styles.fab, { bottom }]}>
       <Animated.View style={{ transform: [{ rotate: progress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] }) }] }}><Ionicons name="add" size={32} color="#FFFFFF" /></Animated.View>
     </Pressable>
+    <FeatureGuide id="map-add" userId={guideUserId} visible={guideEnabled && !open} targetRef={addButtonRef}
+      title="방문지를 추가해 보세요" description="새로운 방문지를 추가하려면 이 + 버튼을 눌러주세요."
+      targetLabel="방문지 등록 메뉴 열기" onTargetPress={onToggle} />
   </View>;
 }
 const styles = StyleSheet.create({

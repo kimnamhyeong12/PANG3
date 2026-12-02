@@ -121,6 +121,24 @@ public class PostgresVerification {
                 var sorted=new ArrayList<>(timings);Collections.sort(sorted);
                 check(sorted.size()==40,"workload incomplete");
                 results.add(Map.of("case","postgres_service_photo_final_report_workload","passed",true,"concurrency",8,"workflows",40,"workflowP95Ms",sorted.get(37),"scope","services + PostgreSQL + files; HTTP, AI and Kakao excluded"));
+                var quota=p.fixture();for(int i=0;i<9;i++)p.task(quota);
+                var go=new CountDownLatch(1);
+                var qa=DesignReproduction.async("pg-quota-A",()->{go.await();return p.tasks.createFromFrontendBody(p.location(quota));});
+                var qb=DesignReproduction.async("pg-quota-B",()->{go.await();return p.tasks.createFromFrontendBody(p.location(quota));});
+                go.countDown();Object ra=DesignReproduction.get(qa),rb=DesignReproduction.get(qb);
+                check(DesignReproduction.success(ra)!=DesignReproduction.success(rb),"daily quota race admitted both writers");
+                check(p.bean(com.fieldwork.repository.TaskRepository.class).countPlannedForDay(quota.a(),TaskService.today())==10,"daily quota exceeded");
+                results.add(Map.of("case","postgres_daily_visit_limit_concurrent_last_slot","passed",true));
+                var batchUser=p.fixture();for(int i=0;i<4;i++)p.task(batchUser);
+                var batchRows=new ArrayList<com.fieldwork.dto.BulkLocationRequest.Row>();
+                for(int i=0;i<7;i++)batchRows.add(new com.fieldwork.dto.BulkLocationRequest.Row(i+1,null,"35.1","129.0","PG test",null,"Visit "+i));
+                boolean overflowRejected=false;
+                try {p.bean(BulkLocationService.class).importLocations(new com.fieldwork.dto.BulkLocationRequest(batchUser.a(),batchUser.group(),batchRows,"pg-limit-seven"));}
+                catch(IllegalArgumentException limit){overflowRejected=true;}
+                check(overflowRejected && p.bean(com.fieldwork.repository.TaskRepository.class).countPlannedForDay(batchUser.a(),TaskService.today())==4,"over-limit batch partially saved");
+                p.bean(BulkLocationService.class).importLocations(new com.fieldwork.dto.BulkLocationRequest(batchUser.a(),batchUser.group(),batchRows.subList(0,6),"pg-limit-six"));
+                check(p.bean(com.fieldwork.repository.TaskRepository.class).countPlannedForDay(batchUser.a(),TaskService.today())==10,"six remaining visits not admitted");
+                results.add(Map.of("case","postgres_daily_visit_limit_atomic_bulk","passed",true));
                 Files.writeString(root.resolve("schema.json"),new ObjectMapper().writerWithDefaultPrettyPrinter().writeValueAsString(current));
                 // Execute the same read-only audit distributed for a reviewed operational run.
                 var audit=new ArrayList<Map<String,Object>>();

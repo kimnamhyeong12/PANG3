@@ -19,6 +19,7 @@ import android.util.Log
 import android.view.MotionEvent
 import android.view.Choreographer
 import android.view.Surface
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -150,12 +151,18 @@ class KakaoWalkingMapView(context: Context, appContext: AppContext) : ExpoView(c
         mapView = view
         addView(view, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         view.start(object : MapLifeCycleCallback() {
-          override fun onMapDestroy() { map = null }
-          override fun onMapError(error: Exception) { Log.e("PANG3WalkingMap", "Walking map failed", error); onError(mapOf("message" to "도보 지도를 시작하지 못했습니다. 앱 키와 네트워크를 확인해 주세요.")) }
+          override fun onMapDestroy() { if (mapView === view) map = null }
+          override fun onMapError(error: Exception) {
+            if (mapView !== view) return
+            Log.e("PANG3WalkingMap", "Walking map failed", error)
+            onError(mapOf("message" to "도보 지도를 시작하지 못했습니다. 앱 키와 네트워크를 확인해 주세요."))
+          }
         }, object : KakaoMapReadyCallback() {
           override fun getPosition(): LatLng = this@KakaoWalkingMapView.position ?: this@KakaoWalkingMapView.route.firstOrNull() ?: LatLng.from(37.5665, 126.978)
           override fun getZoomLevel(): Int = 17
           override fun onMapReady(kakaoMap: KakaoMap) {
+            // A finished surface may complete initialization after a new one attaches.
+            if (mapView !== view) return
             Log.i("PANG3WalkingMap", "Walking map ready")
             map = kakaoMap
             kakaoMap.setBuildingHeightScale(1f)
@@ -377,9 +384,21 @@ class KakaoWalkingMapView(context: Context, appContext: AppContext) : ExpoView(c
   override fun onDestroy(owner: LifecycleOwner) { release() }
   override fun onDetachedFromWindow() { release(); super.onDetachedFromWindow() }
   fun release() {
+    val previous = mapView
+    // A SurfaceView punches a transparent region in the Activity window. Hide its
+    // surface before finishing it, then recompute that region after detaching it.
+    // Removing only the Expo wrapper can otherwise leave a black hole over WebView.
+    previous?.surfaceView?.visibility = View.GONE
+    previous?.visibility = View.GONE
     pauseMap(); owner?.lifecycle?.removeObserver(this); owner = null
-    mapView?.finish(); mapView?.let { removeView(it) }; mapView = null; map = null
-    currentLabel = null; destinationLabel = null
-    routeDirectionLabels.clear()
+    mapView = null; map = null
+    try {
+      previous?.finish()
+    } finally {
+      previous?.let { removeView(it) }
+      currentLabel = null; destinationLabel = null
+      routeDirectionLabels.clear()
+      if (previous != null) GuidanceOverlayDrawing.refresh(appContext.currentActivity, "walking-map-released")
+    }
   }
 }

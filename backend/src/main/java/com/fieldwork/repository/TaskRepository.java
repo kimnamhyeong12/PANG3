@@ -15,6 +15,15 @@ import java.util.List;
 import java.util.Collection;
 
 public interface TaskRepository extends JpaRepository<Task, Long> {
+    @Query(value = """
+            select count(*) from task t
+            where coalesce(t.scheduled_date, t.work_date) = :day
+              and coalesce(t.current_assignee_user_id,
+                (select a.assignee_id from task_assignments a join work_groups g on g.group_id = a.group_id
+                 where a.task_id = t.task_id order by g.is_personal asc, a.assigned_at desc, a.assignment_id desc
+                 fetch first 1 row only), t.created_by_user_id) = :userId
+            """, nativeQuery = true)
+    long countPlannedForDay(@Param("userId") Long userId, @Param("day") java.time.LocalDate day);
     Optional<Task> findByCreatedBy_UserIdAndCreationRequestKey(Long userId, String key);
     List<Task> findByProjectPlaceId(Long placeId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -61,10 +61,12 @@ function editor() {
     return { uri: next, width: result.width, height: result.height };
   };
   const dependencies = {
+    './FeatureGuide': { __esModule: true, default: 'FeatureGuide' },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 24, bottom: 48, left: 0, right: 0 }) },
     '@expo/vector-icons': { Ionicons: 'Ionicons' },
     './ui': { ScreenHeader: 'ScreenHeader' },
     '../constants/design': { colors: { primary: 'blue', text: 'black', textSoft: 'grey', textFaint: 'grey' } },
+    '../utils/screenBack': { useScreenBackHandler() {}, useBackSwipe: () => ({}) },
     '../utils/auth': { localImageForEditing: async uri => uri },
     react, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-native': native,
     'react-native-svg': { __esModule: true, default: 'Svg', Polyline: 'Polyline' },
@@ -139,8 +141,8 @@ function editor() {
   }
   findCompletion(fieldAst); assert.ok(completion);
   let photos = [{ uri: 'https://server/photo.jpg', path: '/uploads/photo.jpg', type: 'before' }];
-  const completePhoto = editedUri => new Function('photos', 'setPhotos', 'photoEditor', 'preservePhoto', 'key', 'closePhotoEditor', 'setStatus', 'statusFromRecords', `return (${completion});`)(
-    photos, update => { photos = typeof update === 'function' ? update(photos) : update; }, { index: 0 }, (_, uri) => uri, 'draft', () => {}, () => {}, () => 'pending')(editedUri);
+  const completePhoto = editedUri => new Function('currentFormRef', 'preservePhoto', 'key', 'closePhotoEditor', 'finishPhotoEditor', 'statusFromRecords', `return (${completion});`)(
+    { current: { photos, photoEditor: { index: 0 }, status: 'pending' } }, (_, uri) => uri, 'draft', () => {}, next => { photos = next.photos; }, () => 'pending')(editedUri);
   completePhoto('https://server/photo.jpg'); assert.equal(photos[0].path, '/uploads/photo.jpg');
   completePhoto('file:///edited.jpg'); assert.equal(photos[0].path, null);
 

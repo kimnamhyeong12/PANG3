@@ -23,6 +23,27 @@ public class PhotoLocationService {
         this.tasks = tasks; this.reports = reports; this.files = files;
     }
 
+    public record PhotoInput(String name, Double lat, Double lng, String roadAddress, String task) {}
+
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> createBatch(Long userId, Long groupId, List<PhotoInput> items,
+                                           List<MultipartFile> photos, String batchKey) throws Exception {
+        batchKey = RequestKeys.require(batchKey);
+        if (items == null || photos == null || items.isEmpty() || items.size() != photos.size() || items.size() > 10)
+            throw new IllegalArgumentException("사진 방문지를 1~10개 선택해 주세요.");
+        tasks.lockCreator(userId);
+        var bodies = new java.util.ArrayList<Map<String, Object>>();
+        for (int i = 0; i < items.size(); i++) bodies.add(Map.of("requestKey", RequestKeys.rowKey(batchKey, i + 1)));
+        tasks.requireCapacityForBodies(userId, bodies);
+        var created = new java.util.ArrayList<Map<String, Object>>();
+        for (int i = 0; i < items.size(); i++) {
+            PhotoInput item = items.get(i);
+            created.add(create(userId, groupId, item.name(), item.lat(), item.lng(), photos.get(i),
+                    item.roadAddress(), item.task(), RequestKeys.rowKey(batchKey, i + 1)));
+        }
+        return Map.of("locations", created, "savedCount", created.size());
+    }
+
     // The task, assignment and initial photo record commit together per photo.
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> create(Long userId, Long groupId, String name, Double lat, Double lng, MultipartFile photo) throws Exception {

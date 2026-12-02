@@ -15,6 +15,7 @@ function state() {
   const value = { calls, cardTarget: null, segmentChanging: false, preview: { loading: true }, currentLocation: { lat: 35, lng: 129 },
     hasVisitCoordinates: p => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng), isCompleted: p => p.status === 'complete',
     locationKey: p => String(p.id), visitDistance: () => 10, showAlert: (...args) => calls.alerts.push(args), transportMode: 'walk', activeSegment: null,
+    savedRouteOnlyRef: { current: false },
     isKakaoNavigationAvailable: () => true, guideRequestRef: { current: 0 }, workspaceScopeRef: { current: 'workspace' },
     setSegmentChanging: noop, returnDisplayMarker: { id: 'workplace', lat: 35.2, lng: 129.2, isReturnLocation: true },
     dailyReturnChoice: () => { throw Error('Web handoff must not ask a return confirmation'); }, dailyReturnPending: { current: null },

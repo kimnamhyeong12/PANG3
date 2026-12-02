@@ -52,9 +52,9 @@ export function isInDistrict(item, district) {
     return Boolean(city && expectedCity && city === expectedCity && area.every((name, index) => parts[index + 1] === name));
   });
 }
-async function searchCurrentDistrict(q, coords, key, signal, limit) {
+async function searchCurrentDistrict(q, coords, signal, limit, fetch) {
   const request = async url => {
-    const response = await fetch(url, { signal, headers: { Authorization: `KakaoAK ${key}` } });
+    const response = await fetch(url, { signal, headers: { } });
     if (!response.ok) throw new Error('현재 구의 검색 결과를 불러오지 못했습니다. 다시 시도해 주세요.');
     return response.json();
   };
@@ -86,21 +86,19 @@ async function searchCurrentDistrict(q, coords, key, signal, limit) {
   }
   return rows;
 }
-export async function searchPlaces(query, { center, signal, limit = 7, districtOnly = false } = {}) {
-  const key = process.env.EXPO_PUBLIC_KAKAO_REST_API_KEY;
-  if (!key) throw new Error('검색 서비스를 사용할 수 없습니다.');
+export async function searchPlaces(query, { center, signal, limit = 7, districtOnly = false, fetchImpl: fetch = globalThis.fetch } = {}) {
   const q = query.trim();
   const coords = center && [center.lat, center.lng].every(value => value != null && value !== '' && Number.isFinite(Number(value))) ? center : null;
   if (districtOnly) {
     if (!coords) throw new Error('현재 위치를 확인한 뒤 검색해 주세요. 위치 권한과 GPS를 확인해 주세요.');
-    return searchCurrentDistrict(q, coords, key, signal, limit);
+    return searchCurrentDistrict(q, coords, signal, limit, fetch);
   }
   if (isNearbyCategoryQuery(q)) {
     if (!coords) throw new Error('현재 위치를 확인한 뒤 주변 장소를 검색해 주세요.');
     const category = q.replace(/^(내\s*주변|근처|주변)\s*/, '');
     for (const radius of [5000, 10000, 20000]) {
       const url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(category)}&size=15&sort=distance&x=${coords.lng}&y=${coords.lat}&radius=${radius}`;
-      const response = await fetch(url, { signal, headers: { Authorization: `KakaoAK ${key}` } });
+      const response = await fetch(url, { signal, headers: { } });
       if (!response.ok) throw new Error('주변 검색 결과를 불러오지 못했습니다. 다시 시도해 주세요.');
       const items = (await response.json()).documents || [];
       if (items.length) return mergePlaceResults([], items, category, coords, limit);
@@ -112,7 +110,7 @@ export async function searchPlaces(query, { center, signal, limit = 7, districtO
   const positionedKeyword = coords && !explicitRegion(q) ? `${keywordUrl}&x=${coords.lng}&y=${coords.lat}` : keywordUrl;
   const urls = [`https://dapi.kakao.com/v2/local/search/address.json?query=${encodeURIComponent(q)}&size=15&analyze_type=similar`, positionedKeyword];
   const responses = await Promise.allSettled(urls.map(async url => {
-    const response = await fetch(url, { signal, headers: { Authorization: `KakaoAK ${key}` } });
+    const response = await fetch(url, { signal, headers: { } });
     if (!response.ok) throw new Error('검색 결과를 불러오지 못했습니다.');
     return (await response.json()).documents || [];
   }));

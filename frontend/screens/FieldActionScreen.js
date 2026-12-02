@@ -46,7 +46,6 @@ import {
   resolveApiUrl,
 } from '../utils/api';
 
-const KAKAO_REST_API_KEY = process.env.EXPO_PUBLIC_KAKAO_REST_API_KEY || '';
 
 const createEmptyPhotos = emptyPhotos;
 
@@ -450,11 +449,11 @@ export default function FieldActionScreen({
   }, [latitude, longitude, loadingReport]);
 
   useEffect(() => {
-    if (loadingReport || !KAKAO_REST_API_KEY || !isValidCoordinate(latitude, longitude)) return undefined;
+    if (loadingReport || !isValidCoordinate(latitude, longitude)) return undefined;
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`https://dapi.kakao.com/v2/local/geo/coord2address.json?x=${encodeURIComponent(longitude)}&y=${encodeURIComponent(latitude)}`, { headers: { Authorization: `KakaoAK ${KAKAO_REST_API_KEY}` } });
+        const response = await fetch(`https://dapi.kakao.com/v2/local/geo/coord2address.json?x=${encodeURIComponent(longitude)}&y=${encodeURIComponent(latitude)}`, { headers: { } });
         if (!response.ok) throw new Error('주소 조회 실패');
         const data = await response.json();
         if (!cancelled) setLocationAddress(data.documents?.[0]?.road_address?.address_name || data.documents?.[0]?.address?.address_name || '주소 확인 불가');
@@ -1167,6 +1166,7 @@ export default function FieldActionScreen({
         onCamera={() => takePhoto(photoPickerIndex)}
         onLibrary={() => pickPhotoFromLibrary(photoPickerIndex)} />
       <PhotoMarkupEditor
+        guideUserId={user?.userId}
         visible={
           photoEditor.visible
         }
@@ -1186,6 +1186,7 @@ export default function FieldActionScreen({
 
       <PhotoMarkupEditor
         visible={mapEditor.visible}
+        showToolGuide={false}
         uri={mapEditor.uri}
         onCancel={closeMapEditor}
         onComplete={completeMapEdit}

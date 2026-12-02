@@ -6,8 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/design';
 import { showAlert } from './CustomAlert';
 import { createProject, deleteProject, fetchProjects, fetchProjectPlaces, registerProjectPlaces, updateProject } from '../utils/projectApi';
+import { assertVisitCapacity } from '../utils/dailyVisitLimit';
 
-function ProjectManager({ visible, userId, groupId, personal, selectOnly = false, onSelect, onClose, onRegistered, onShowPlaces }) {
+function ProjectManager({ visible, userId, groupId, personal, selectOnly = false, onSelect, onClose, onRegistered, onShowPlaces, currentVisitCount = 0 }) {
  const liveRevision=useLiveRevision(['projects','tasks']);
  const [projects,setProjects]=useState([]), [project,setProject]=useState(null), [places,setPlaces]=useState([]), [selected,setSelected]=useState([]);
  const [name,setName]=useState(''), [busy,setBusy]=useState(false), [error,setError]=useState('');
@@ -32,6 +33,7 @@ function ProjectManager({ visible, userId, groupId, personal, selectOnly = false
   const activeCount=places.filter(p=>ids.includes(p.placeId)&&p.activeTaskCount>0).length;
   if(!allowActive&&activeCount){confirmRegistration(ids,activeCount);return;}
   return run(async()=>{
+   assertVisitCapacity(currentVisitCount, ids.length);
    const result=await registerProjectPlaces(project.projectId,userId,ids,allowActive);
    const created=result.created||[],skipped=result.skipped||[];
    if(created.length)await onRegistered?.(created);

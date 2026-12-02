@@ -13,6 +13,8 @@ function load(file, dependencies = {}, props = {}) {
   const defaults = { react, 'react-native': { ...native, StyleSheet: { create: s => s }, Platform: { OS: 'android' } },
     '@expo/vector-icons': { Ionicons: 'Icon' }, './ui': { PrimaryButton: 'Button' }, '../constants/design': { colors: {} } };
   const module = { exports: {} };
+  defaults['../constants/support'] = require('../node_modules/@babel/core').transformFileSync(require.resolve('../constants/support.js'), {configFile:false,babelrc:false,plugins:[require.resolve('../node_modules/@babel/plugin-transform-modules-commonjs')]}).code;
+  const support = {}; new Function('exports', defaults['../constants/support'])(support); defaults['../constants/support'] = support;
   const code = babel.transformFileSync(require.resolve(`../components/${file}.js`), { configFile: false, babelrc: false,
     plugins: [[require.resolve('../node_modules/@babel/plugin-transform-react-jsx'), { runtime: 'classic' }], require.resolve('../node_modules/@babel/plugin-transform-modules-commonjs')] }).code;
   new Function('require', 'module', 'exports', code)(name => { const value = dependencies[name] || defaults[name]; assert.ok(value, name); return value; }, module, module.exports);

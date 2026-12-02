@@ -1,4 +1,5 @@
 import { locationKey } from './routeSession';
+import { DAILY_VISIT_LIMIT } from './dailyVisitLimit';
 
 export const assignmentKey = (row) => `${locationKey(row)}:${row.assignedAt || row.assigned_at || ''}`;
 export function splitWorkPlan(rows, choices, day, legacyRows = [], { autoAddToday = false, holdUntilSelected = new Set() } = {}) {
@@ -17,5 +18,8 @@ export function splitWorkPlan(rows, choices, day, legacyRows = [], { autoAddToda
       if (!choice && (!scheduled || scheduled <= day)) incoming.push(row);
     }
   });
+  // Existing over-limit data is retained in the backlog, never silently deleted.
+  const overflow = map.splice(DAILY_VISIT_LIMIT);
+  pending.push(...overflow.map(row => ({ ...row, isNewAssignment: false })));
   return { map, pending, incoming };
 }

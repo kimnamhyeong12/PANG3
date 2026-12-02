@@ -3,14 +3,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const babel = require('../node_modules/@babel/core');
+let checkpoint='start';
+const watchdog=setTimeout(()=>{console.error(`Map test did not finish: ${checkpoint}`);process.exitCode=1;},25000);
 
 // Run the screen's hooks and rendered event handlers with native surfaces mocked.
 // GPS, backend responses, and workspace refreshes are controlled by each scenario.
-function createScreen({ nativeNavigation = false, nativeWalking = false, taskRemoved = false } = {}) {
+function createScreen({ nativeNavigation = false, nativeWalking = false, taskRemoved = false, orderResponse = null } = {}) {
   let slots = [], cursor = 0, effects = [], dirty = true, tree;
   const calls = [], alerts = [], requests = [], orderRequests = [], storage = new Map(), sdkPreviews = new Set();
   let sdkSequence = 0;
-  const tabTimers = new Set(), tabEvents = [];
+  const tabTimers = new Set(), recommendationTimers = new Set(), tabEvents = [];
   const same = (a, b) => a && b && a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
   const react = {
     useState(initial) {
@@ -58,8 +60,9 @@ function createScreen({ nativeNavigation = false, nativeWalking = false, taskRem
       if (name === '@expo/vector-icons') return { Ionicons: 'Icon', MaterialCommunityIcons: 'Icon' };
       if (name === '@react-native-async-storage/async-storage') return { getItem: async key => storage.get(key) || null,
         setItem: async (key, value) => storage.set(key, value), removeItem: async key => storage.delete(key) };
+      if (name.endsWith('/localReports')) return { generateLocalReport: async () => { throw Error('Unexpected report export'); }, generateLocalReportHtml: async () => { throw Error('Unexpected report export'); } };
       if (name.includes('CustomAlert')) return { showAlert: (...args) => alerts.push(args) };
-      if (name === '../utils/auth') return { apiFetch: (...args) => context.fetch(...args) };
+      if (name.endsWith('/auth')) return { liveSync: { subscribe: () => () => {} }, apiFetch: (...args) => context.fetch(...args) };
       if (name.includes('KakaoMapWebView')) return { __esModule: true, default: 'MapCanvas' };
       if (name.includes('SafetyGuideBadge')) return { __esModule: true, default: 'SafetyBadge' };
       if (name.includes('ManeuverGuideCard')) return { __esModule: true, default: 'ManeuverCard' };
@@ -74,19 +77,21 @@ function createScreen({ nativeNavigation = false, nativeWalking = false, taskRem
       if (name.includes('BulkUploadModal')) return { __esModule: true, default: 'BulkUpload' };
       if (name.includes('busanDistricts')) return { BUSAN_DISTRICT_CODES: { '사하구': '21100' } };
       if (name.includes('notificationService')) return { stopRouteNotification: async () => {}, updateRouteNotification: async () => {} };
+      if (name.endsWith('.json')) return JSON.parse(fs.readFileSync(path.resolve(path.dirname(file), name), 'utf8'));
       if (name.startsWith('.')) return load(path.resolve(path.dirname(file), name.endsWith('.js') ? name : `${name}.js`));
       throw Error('Unexpected import: ' + name);
     };
     const context = { module, exports: module.exports, require: requireMock, console, URLSearchParams, AbortController,
-      setTimeout: (fn, ms) => { if (ms !== 5000) return setTimeout(fn, ms); const timer = { fn }; tabTimers.add(timer); return timer; },
-      clearTimeout: timer => { if (!tabTimers.delete(timer)) clearTimeout(timer); }, setInterval, clearInterval,
+      setTimeout: (fn, ms) => { if (ms === 200) { const timer = {fn}; recommendationTimers.add(timer); return timer; } if (ms !== 5000) return setTimeout(fn, ms); const timer = { fn }; tabTimers.add(timer); return timer; },
+      clearTimeout: timer => { if (!tabTimers.delete(timer) && !recommendationTimers.delete(timer)) clearTimeout(timer); }, setInterval, clearInterval,
       process: { env: { EXPO_PUBLIC_API_BASE_URL: 'https://backend.test', EXPO_PUBLIC_KAKAO_REST_API_KEY: 'test' } },
       fetch: (url, options = {}) => {
+        if (url.endsWith('/api/public-data/categories')) return Promise.resolve({ok:true,json:async()=>[{key:'aed',label:'심폐제세동기'},{key:'bus',label:'버스정류장'}]});
         if (url.includes('/geo/coord2address.json')) return Promise.resolve({ ok: true,
           json: async () => ({ documents: [{ road_address: { address_name: '부산 사하구 현재 위치' } }] }) });
         if (url.endsWith('/api/routes/order')) {
           orderRequests.push(JSON.parse(options.body));
-          return Promise.resolve({ ok: false }); // Exercise offline distance recommendations independently of guidance.
+          return Promise.resolve({ ok: Boolean(orderResponse), json: async () => orderResponse(JSON.parse(options.body)) });
         }
         return new Promise((resolve, reject) => requests.push({ url, options, resolve, reject }));
       } };
@@ -113,6 +118,7 @@ function createScreen({ nativeNavigation = false, nativeWalking = false, taskRem
       const queued = effects;
       queued.forEach(effect => effect());
     } while (dirty);
+    for (const timer of [...recommendationTimers]) { recommendationTimers.delete(timer); timer.fn(); }
     return tree;
   }
   function nodes(node) {
@@ -121,7 +127,7 @@ function createScreen({ nativeNavigation = false, nativeWalking = false, taskRem
     if (Array.isArray(node)) return node.flatMap(nodes);
     return [node, ...nodes(node.props?.children)];
   }
-  const text = node => typeof node === 'string' ? node : Array.isArray(node) ? node.map(text).join('') : node?.props ? text(node.props.children) : '';
+  const text = node => typeof node === 'string' || typeof node === 'number' ? String(node) : Array.isArray(node) ? node.map(text).join('') : node?.props ? text(node.props.children) : '';
   const find = (type, label) => nodes().find(node => node.type === type &&
     (!label || text(node).includes(label) || node.props.accessibilityLabel === label));
   async function settle() { for (let i = 0; i < 3; i++) { await new Promise(setImmediate); if (dirty) render(); } }
@@ -143,6 +149,7 @@ const visit = (id, lng) => ({ id, lat: 35, lng, detailAddress: `장소 ${id}`, a
 const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: true, path: [{ lat: 35, lng: 129 }, { lat: target.lat, lng: target.lng }] }], totalDistance: 1000, totalDuration: 600 });
 
 (async () => {
+  checkpoint='list';
   const list = createScreen();
   list.props.locations = Array.from({ length: 30 }, (_, index) => visit(index + 1, 129 + (index + 1) / 1000));
   list.render();
@@ -154,6 +161,30 @@ const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: 
   list.find('TouchableOpacity', '방문지 목록 접기').props.onPress(); list.render();
   assert.equal(list.find('ScrollView', '방문지 목록'), undefined);
 
+  checkpoint='manual-optimization';
+  const manual = createScreen({ orderResponse: body => ({ optimizedLocations: [...body.locations].reverse(), basis: 'roadDuration' }) });
+  manual.props.locations = [visit(1, 129.01), visit(2, 129.02), visit(3, 129.03)].map(row => ({ ...row, markerNumber: null, visitOrderVersion: undefined }));
+  manual.render();
+  manual.find('MapCanvas').props.onCurrentLocationChange({ lat: 35, lng: 129 }); manual.render();await manual.settle();
+  assert.equal(manual.orderRequests.length, 0, 'new/unnumbered visits and GPS must never optimize automatically');
+  assert.ok(manual.text(manual.find('TouchableOpacity', '방문지 목록 펼치기')).replace(/\s/g, '').includes('방문지3개'));
+  assert.ok(!manual.text(manual.find('TouchableOpacity', '방문지 목록 펼치기')).includes('펼치기'), 'toggle uses a chevron without the old visible label');
+  const solve = manual.find('TouchableOpacity', '경로최적화');
+  const solving = solve.props.onPress();
+  await solve.props.onPress();
+  await solving; await manual.settle();
+  assert.equal(manual.orderRequests.length, 1, 'double tapping starts one request');
+  assert.deepEqual(Array.from(manual.props.locations, row => row.id), [3, 2, 1], 'only the button applies an optimized order');
+  await manual.find('TouchableOpacity', '경로최적화').props.onPress(); await manual.settle();
+  assert.equal(manual.orderRequests.length, 1, 'unchanged explicit request reuses its result');
+  manual.props.locations.push(visit(4, 129.04)); manual.render(); await manual.settle();
+  assert.equal(manual.orderRequests.length, 1, 'adding a visit does not automatically recalculate');
+  manual.props.isActive = false; manual.render(); manual.props.isActive = true;manual.render();await manual.settle();
+  assert.equal(manual.orderRequests.length, 1, 'returning to the tab does not optimize');
+  manual.props.locations = [visit(1, 129.01)]; manual.render();
+  assert.equal(manual.find('TouchableOpacity', '경로최적화').props.disabled, true, 'one pending visit needs no solve');
+
+  checkpoint='app';
   const app = createScreen({ nativeNavigation: true });
   app.props.locations = [visit(1, 129.01), visit(2, 129.02), visit(3, 129.03)];
   app.render();
@@ -173,7 +204,7 @@ const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: 
   app.render();
   assert.equal(app.find('MapCanvas').props.locations.length, 3, 'all administrative dongs appear together');
   assert.equal(app.requests.length, 0, 'registration/GPS never requests a full road route');
-  assert.equal(app.orderRequests.length, 1, 'registration requests summary costs for visit ordering only');
+  assert.equal(app.orderRequests.length, 0, 'saved visit order is reused without an unnecessary summary request');
 
   app.find('MapCanvas').props.onMarkerClick(app.props.locations[2]);
   app.render();
@@ -182,13 +213,13 @@ const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: 
   app.response(first, route(app.props.locations[2])); await app.settle();
   assert.deepEqual(Array.from(app.props.locations, row => row.id), [1, 2, 3], 'preview preserves numbering');
   assert.equal(app.props.routeSegments.length, 0, 'preview does not change active guidance');
-  app.find('MapCanvas').props.onMarkerClick(app.props.locations[2]);
-  assert.equal(app.calls.length, 1, 'second press opens report');
+  app.find('TouchableOpacity', '장소 3').props.onPress();
+  assert.equal(app.calls.length, 1, 'the visit title opens its report explicitly');
 
   const begin = app.find('TouchableOpacity', '안내 시작').props.onPress();
   app.render();
   app.response((await app.settle(), app.requests.shift()), route(app.props.locations[2])); await begin; await app.settle();
-  assert.deepEqual(Array.from(app.props.locations, row => row.id), [3, 2, 1], 'remaining visits are recommended from the user-selected first stop');
+  assert.deepEqual(Array.from(app.props.locations, row => row.id), [3, 1, 2], 'choosing a first stop preserves the remaining order without optimization');
   assert.deepEqual(Array.from(app.props.locations, row => row.markerNumber), [1, 2, 3]);
   assert.equal(app.props.routeSegments.length, 1);
   assert.equal(app.props.routeSegments[0].destinationKey, '3');
@@ -199,7 +230,7 @@ const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: 
   assert.equal(app.props.routeSegments[0].destinationKey, '3', 'browsing during guidance preserves destination');
   assert.equal(app.props.locations[0].id, 3);
   assert.equal(app.find('MapCanvas').props.guideTarget.id, 3, 'arrival detection follows committed destination');
-  assert.equal(app.find('MapCanvas').props.previewRouteSegment.destinationKey, '2');
+  assert.equal(app.find('MapCanvas').props.previewRouteSegment.destinationKey, '1');
 
   app.props.locations = app.props.locations.filter(row => row.id !== 3); app.render();
   assert.equal(app.props.isGuiding, false, 'transferring out the destination stops guidance');
@@ -212,12 +243,13 @@ const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: 
   const fast = (await app.settle(), app.requests.shift());
   app.response(fast, route(app.props.locations[0])); await app.settle();
   app.response(slow, route(app.props.locations[1])); await app.settle();
-  assert.equal(app.find('MapCanvas').props.previewRouteSegment.destinationKey, '1');
+  assert.equal(app.find('MapCanvas').props.previewRouteSegment.destinationKey, String(app.props.locations[0].id), 'the last selected visit wins despite the earlier response');
 
   // Facility selection remains inside the same map and asks for a dong first.
   app.find('RegistrationFab').props.items.find(item => item.label === '공공시설물').onPress(); app.render();
+  app.nodes().find(node => typeof node.props?.onRegionPress === 'function').props.onRegionPress(); app.render();
   const region = (await app.settle(), app.requests.shift());
-  assert(region.url.includes('/api/sgis/boundaries'));
+  assert(region.url.includes('/api/sgis/boundaries'), `Expected region request, got ${region.url}`);
   assert(!app.requests.some(request => request.url.includes('/api/public-data')));
   const dongA = { properties: { adm_nm: '부산광역시 사하구 A동', adm_cd: '2110010' },
     geometry: { type: 'Polygon', coordinates: [[[129.1, 35.1], [129.2, 35.2], [129.1, 35.1]]] } };
@@ -225,14 +257,14 @@ const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: 
   app.response(region, { features: [dongA, dongB] }); await app.settle();
   app.find('TouchableOpacity', 'A동').props.onPress(); app.render();
   assert.equal(app.find('MapCanvas').props.focusCoordinates.length, 2, 'facility dong moves the camera without drawing SGIS polygons');
-  assert.equal(app.find('MapCanvas').props.boundaries, undefined);
+  assert.equal(app.find('MapCanvas').props.boundaries.features[0].properties.adm_cd, '2110010', 'the selected district boundary is shown');
   assert.equal(app.requests.length, 0, 'no facility request until category selection');
   app.find('TouchableOpacity', '심폐제세동기').props.onPress(); app.render();
   const facilities = (await app.settle(), app.requests.shift());
   assert(facilities.url.includes('category=aed') && facilities.url.includes(encodeURIComponent('A동')));
   app.response(facilities, { items: [] }); await app.settle();
-  const regionButton = app.nodes().find(node => node.props?.accessibilityLabel === '공공시설물 조회 지역 선택');
-  regionButton.props.onPress(); app.render();
+  const regionButton = app.nodes().find(node => typeof node.props?.onRegionPress === 'function');
+  regionButton.props.onRegionPress(); app.render();
   app.response((await app.settle(), app.requests.shift()), { features: [dongA, dongB] }); await app.settle();
   app.find('TouchableOpacity', 'B동').props.onPress(); app.render();
   const nextFacilities = (await app.settle(), app.requests.shift());
@@ -243,12 +275,13 @@ const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: 
   app.find('TouchableOpacity', 'B동 AED').props.onPress(); app.render();
   const register = app.find('TouchableOpacity', '1건 등록').props.onPress(); app.render();
   const saving = (await app.settle(), app.requests.shift());
-  assert(saving.url.endsWith('/api/locations'));
-  assert.equal(JSON.parse(saving.options.body).adminDong, 'B동');
-  app.response(saving, { ...facility, id: 99, status: 'pending' }); await register; await app.settle();
+  assert(saving.url.endsWith('/api/locations/batch'));
+  assert.equal(JSON.parse(saving.options.body)[0].adminDong, 'B동');
+  app.response(saving, [{ ...facility, id: 99, status: 'pending' }]); await register; await app.settle();
   assert.equal(app.find('MapCanvas').props.locations.length, 3, 'facility registration joins visits from other dongs');
   assert.equal(app.requests.length, 0, 'facility registration changes numbers without drawing a route');
 
+  checkpoint='failure';
   const failure = createScreen({ nativeNavigation: true });
   failure.props.locations = [visit(1, 129.01), visit(2, 129.02), visit(3, 129.03)];
   failure.render();
@@ -281,6 +314,7 @@ const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: 
   const nativeView = failure.find('Navigation');
   assert.equal(nativeView, undefined, 'completing the destination releases the SDK view');
 
+  checkpoint='car';
   const car = createScreen({ nativeNavigation: true });
   car.props.locations = [visit(1, 129.01)]; car.render();
   car.find('MapCanvas').props.onCurrentLocationChange({ lat: 35, lng: 129 }); car.render();
@@ -364,25 +398,23 @@ const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: 
   await car.find('MapCanvas').props.onRerouteRequest({ lat: 35, lng: 129.001 });
   assert.equal(car.requests.length, 0, 'SDK handles vehicle rerouting without a second REST request');
   const routeBeforeRefresh = car.find('Navigation').props.destination.previewId;
-  const failedRefresh = car.find('TouchableOpacity', '교통정보 반영해 경로 새로고침').props.onPress(); car.render();
+  const failedRefresh = car.find('TouchableOpacity', '경로 새로고침').props.onPress(); car.render();
   const failedRefreshRequest = (await car.settle(), car.requests.shift());
   assert.equal(failedRefreshRequest.url, 'sdk:preview', 'refresh asks the SDK for current traffic');
   failedRefreshRequest.reject(new Error('offline')); await failedRefresh; await car.settle();
   assert.equal(car.find('Navigation').props.destination.previewId, routeBeforeRefresh, 'failed refresh preserves guidance');
-  const refresh = car.find('TouchableOpacity', '교통정보 반영해 경로 새로고침').props.onPress(); car.render();
+  const refresh = car.find('TouchableOpacity', '경로 새로고침').props.onPress(); car.render();
   const refreshRequest = (await car.settle(), car.requests.shift());
   assert.equal(JSON.parse(refreshRequest.options.body).routePriority, 'TIME');
   car.response(refreshRequest, route(car.props.locations[0])); await refresh; await car.settle();
   assert.notEqual(car.find('Navigation').props.destination.previewId, routeBeforeRefresh, 'successful refresh starts the fresh trip');
   assert.equal(car.props.isGuiding, true);
+  const liveTrip = car.find('Navigation').props.destination.previewId;
   car.expireSdkPreviews();
   car.props.routeResumeToken = 1; car.render();
-  assert.equal(car.find('Navigation'), undefined, 'old recommendation-only sessions are recalculated before SDK resumes');
-  const restoredRoute = route(car.props.locations[0]);
-  restoredRoute.segments[0].navigationDestination = { lat: 35.0008, lng: 129.01005 };
-  restoredRoute.segments[0].routePriority = 'DISTANCE';
-  car.response((await car.settle(), car.requests.shift()), restoredRoute); await car.settle();
-  assert.equal(car.find('Navigation').props.destination.previewId, car.props.routeSegments[0].sdkPreviewId, 'restored SDK receives the freshly prepared trip');
+  assert.equal(car.find('Navigation').props.destination.previewId, liveTrip,
+    'ordinary refresh tokens must not interrupt an already active SDK trip');
+  assert.equal(car.requests.length, 0, 'ordinary updates do not silently recalculate the active trip');
   const updatedPath = [{ latitude: 35, longitude: 129 }, { latitude: 35.001, longitude: 129.01 }];
   car.find('Navigation').props.onRouteChanged({ nativeEvent: { destinationKey: 'old', path: updatedPath, totalDistance: 800, totalDuration: 400 } }); car.render();
   assert.notEqual(car.props.roadPath, updatedPath, 'stale destination events never replace the active route');
@@ -391,11 +423,21 @@ const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: 
     trafficSections: updatedTraffic, totalDistance: 800, totalDuration: 400 } }); car.render();
   assert.equal(car.props.roadPath, updatedPath, 'SDK reroutes update the app geometry');
   assert.equal(car.props.routeSegments[0].trafficSections, updatedTraffic, 'SDK reroutes preserve traffic colors');
+  const approachAlerts = car.alerts.length;
+  car.find('Navigation').props.onProgress({nativeEvent:{destinationKey:'1',distance:50,duration:30,speed:0,speedValid:true,locationValid:false}});car.render();
+  assert.equal(car.alerts.length, approachAlerts, 'invalid position fixes do not produce an approach prompt');
+  for (const distance of [99, 80]) {
+    car.find('Navigation').props.onProgress({ nativeEvent: {destinationKey:'1',distance,duration:30,speed:0,speedValid:false,locationValid:true} });car.render();
+  }
+  assert.equal(car.alerts.length, approachAlerts + 1, 'approach prompt appears once per trip');
+  assert.equal(car.alerts.at(-1)[0], '목적지 근처입니다');
+  assert.equal(car.props.isGuiding, true, 'approach notification alone does not stop vehicle guidance');
   car.find('Navigation').props.onArrived({ nativeEvent: { destinationKey: '1' } }); car.render();
   assert.equal(car.props.isGuiding, false);
   car.alerts.at(-1)[2].find(button => button.text === '작업 기록 작성').onPress();
   assert.equal(car.calls.at(-1)[1], 'report', 'SDK arrival returns to the task report');
 
+  checkpoint='experiment';
   const experiment = createScreen({ nativeNavigation: true });
   experiment.props.locations = [visit(1, 129.01)]; experiment.render();
   experiment.find('MapCanvas').props.onCurrentLocationChange({ lat: 35, lng: 129 }); experiment.render();
@@ -407,49 +449,53 @@ const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: 
   assert.equal(experiment.find('Navigation').props.destination.previewId, previewToken, 'guidance uses the displayed preview');
   assert.equal(experiment.requests.length, 0);
 
+  checkpoint='walk';
   const walk = createScreen();
   walk.props.locations = [visit(1, 129.01)]; walk.render();
   walk.find('MapCanvas').props.onCurrentLocationChange({ lat: 35, lng: 129 }); walk.render();
   walk.find('MapCanvas').props.onMarkerClick(walk.props.locations[0]); walk.render();
   await walk.settle();
-  walk.find('TouchableOpacity', '도보 경로').props.onPress(); walk.render();
+  walk.find('TouchableOpacity', '도보 이동').props.onPress(); walk.render();
   walk.response((await walk.settle(), walk.requests.shift()), route(walk.props.locations[0])); await walk.settle();
   const walkStart = walk.find('TouchableOpacity', '안내 시작').props.onPress(); walk.render();
   walk.response((await walk.settle(), walk.requests.shift()), route(walk.props.locations[0])); await walkStart; await walk.settle();
   assert.equal(walk.find('Navigation'), undefined);
   assert.equal(walk.find('MapCanvas').props.isGuiding, true);
 
+  checkpoint='restarting';
   const restarting = createScreen({ nativeNavigation: true, taskRemoved: true });
   restarting.props.locations = [visit(1, 129.01)];
   restarting.props.routeSegments = [{ ...route(restarting.props.locations[0]).segments[0], mode: 'car', destinationKey: '1', sdkPreviewId: 'old-process-trip' }];
   restarting.props.optimized = true; restarting.props.isGuiding = true; restarting.render();
   restarting.find('MapCanvas').props.onCurrentLocationChange({ lat: 35.001, lng: 129.002 }); restarting.render();
   await restarting.settle();
-  assert.equal(restarting.requests.length, 1, 'unfinished destination resumes without a button');
-  assert.equal(restarting.requests[0].url, 'sdk:preview');
-  assert.equal(JSON.parse(restarting.requests[0].options.body).startLat, 35.001, 'restart uses current GPS');
-  assert.ok(restarting.calls.some(call => call[0] === 'begin-route'), 'restart clears native task-removed gate');
-  restarting.response((await restarting.settle(), restarting.requests.shift()), route(restarting.props.locations[0])); await restarting.settle();
-  assert.equal(restarting.find('Navigation').props.destination.destinationKey, '1');
-  restarting.markTaskRemoved();
-  restarting.find('Navigation').props.onEnded({ nativeEvent: { reason: 'ended', destinationKey: '1' } }); restarting.render();
-  assert.equal(restarting.props.isGuiding, true, 'task removal cleanup does not end saved destination');
-  assert.ok(!restarting.calls.some(call => call[0] === 'end-route'));
-  restarting.find('TouchableOpacity', '안내 종료').props.onPress(); restarting.render();
+  assert.equal(restarting.requests.length, 0, 'interrupted guidance waits for the explicit resume choice');
+  const resume = restarting.alerts.find(alert => alert[0] === '길안내 이어서 보기');
+  assert.ok(resume);
+  resume[2].find(button => button.text === '계속 안내').onPress();restarting.render();
+  assert.ok(restarting.calls.some(call => call[0] === 'begin-route'), 'confirmed resume clears the task-removed gate');
+  assert.equal(restarting.requests.length, 0, 'expired previews use the saved route without another provider request');
+  assert.equal(restarting.find('Navigation'), undefined);
+  assert.equal(restarting.find('MapCanvas').props.isGuiding, true, 'the saved route continues on the fallback map');
+  restarting.find('TouchableOpacity', '안내 종료').props.onPress();restarting.render();
+  assert.equal(restarting.props.isGuiding, true, 'stop requires confirmation');
+  restarting.alerts.at(-1)[2].find(button => button.text === '안내 종료').onPress();restarting.render();
   assert.equal(restarting.props.isGuiding, false);
-  assert.ok(restarting.calls.some(call => call[0] === 'end-route'), 'explicit stop disables automatic restart');
+  assert.ok(restarting.calls.some(call => call[0] === 'end-route'));
 
+  checkpoint='walkingRestart';
   const walkingRestart = createScreen({ taskRemoved: true });
   walkingRestart.props.locations = [visit(1, 129.01)];
   walkingRestart.props.routeSegments = [{ ...route(walkingRestart.props.locations[0]).segments[0], mode: 'walk', destinationKey: '1' }];
   walkingRestart.props.optimized = true; walkingRestart.props.isGuiding = true; walkingRestart.render();
   walkingRestart.find('MapCanvas').props.onCurrentLocationChange({ lat: 35.002, lng: 129.003 }); walkingRestart.render();
-  assert.equal(walkingRestart.requests.length, 1, 'walking also recalculates automatically from current GPS');
-  walkingRestart.response((await walkingRestart.settle(), walkingRestart.requests.shift()), route(walkingRestart.props.locations[0])); await walkingRestart.settle();
+  assert.equal(walkingRestart.requests.length, 0, 'walking resume keeps the saved route');
+  walkingRestart.alerts.find(alert => alert[0] === '길안내 이어서 보기')[2].find(button => button.text === '계속 안내').onPress();walkingRestart.render();
   assert.equal(walkingRestart.find('MapCanvas').props.isGuiding, true);
   walk.find('MapCanvas').props.onCurrentLocationChange({ lat: 35, lng: 129.005 }); walk.render();
   assert.ok(walk.nodes().some(node => walk.text(node).includes('500m')), 'walking card shows the remaining half of a route');
   assert.equal(walk.requests.length, 0, 'GPS progress does not request another route');
+  checkpoint='returning';
   const returning = createScreen({ nativeNavigation: true });
   returning.props.user = { ...returning.props.user, workplaceAddress: '테스트 근무지', workplaceLat: 35.02, workplaceLng: 129.02 };
   returning.render();
@@ -461,13 +507,17 @@ const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: 
   assert.ok(returning.find('MapCanvas').props.locations.some(item => item.isReturnLocation), 'return preview reveals workplace marker');
   const returnRequest = returning.requests.shift();
   returning.response(returnRequest, route({ lat: 35.02, lng: 129.02 })); await returning.settle();
-  await returning.find('TouchableOpacity', '안내 시작').props.onPress(); await returning.settle();
+  const returnStart = returning.find('TouchableOpacity', '안내 시작').props.onPress();await returning.settle();
+  returning.alerts.find(alert => alert[0] === '근무지 복귀')[2].find(button => button.text === '포함 안 함').onPress();
+  await returnStart;await returning.settle();
   assert.equal(returning.props.isGuiding, true, 'guidance starts only after confirmation');
-  returning.find('TouchableOpacity', '안내 종료').props.onPress(); await returning.settle();
+  returning.find('TouchableOpacity', '안내 종료').props.onPress();returning.render();
+  returning.alerts.at(-1)[2].find(button => button.text === '안내 종료').onPress();await returning.settle();
   assert.equal(returning.find('MapCanvas').props.locations.some(item => item.isReturnLocation), false, 'ending return hides the marker again');
   // Direct selection accepts both map drags and valid numeric input without a lock/apply step.
+  checkpoint='direct';
   const direct = createScreen(); direct.render();
-  direct.find('RegistrationFab').props.items.find(item => item.label === '지도에서 선택').onPress(); direct.render();
+  direct.find('RegistrationFab').props.items.find(item => item.label === '지도 선택').onPress(); direct.render();
   assert.equal(direct.find('MapCanvas').props.mapSelectMode, true);
   direct.find('MapCanvas').props.onCenterChange({ lat: 35.1, lng: 129.1 }); direct.render();
   const latitude = direct.find('TextInput', '위도 직접 입력');
@@ -481,7 +531,8 @@ const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: 
   direct.find('MapCanvas').props.onCenterChange({ lat: 36, lng: 128 }); direct.render();
   assert.equal(direct.find('TextInput', '위도 직접 입력').props.value, '36.000000');
 
-  // The compact guidance menu switches mode only after the new route succeeds.
+  // The compact guidance menu opens app navigation without stopping the current trip.
+  checkpoint='menu';
   const menu = createScreen({ nativeNavigation: true });
   menu.props.locations = [visit(1, 129.01)]; menu.render();
   menu.find('MapCanvas').props.onCurrentLocationChange({ lat: 35, lng: 129 }); menu.render();
@@ -490,23 +541,16 @@ const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: 
   await menu.find('TouchableOpacity', '안내 시작').props.onPress(); await menu.settle();
   menu.props.renderGuidanceNavigation = closeMenu => ({ type: 'GuideNavigation', props: { onReport: closeMenu } });
   menu.render();
-  menu.find('TouchableOpacity', '안내 메뉴').props.onPress(); menu.render();
+  menu.find('TouchableOpacity', '지도 보고서 그룹 설정 메뉴').props.onPress(); menu.render();
   assert.equal(menu.find('Modal').props.visible, true);
   menu.find('GuideNavigation').props.onReport(); menu.render();
   assert.equal(menu.find('Modal').props.visible, false, 'choosing an app tab dismisses the guidance menu');
   assert.equal(menu.props.isGuiding, true, 'opening another app tab does not stop guidance');
-  menu.find('TouchableOpacity', '안내 메뉴').props.onPress(); menu.render();
-  menu.find('TouchableOpacity', '도보').props.onPress(); await menu.settle();
-  assert.equal(menu.props.routeSegments[0].mode, 'car', 'old guidance survives while the replacement route loads');
-  menu.requests.shift().reject(new Error('offline')); await menu.settle();
-  assert.equal(menu.props.routeSegments[0].mode, 'car', 'failed mode switch preserves the active route');
+  menu.find('TouchableOpacity', '지도 보고서 그룹 설정 메뉴').props.onPress(); menu.render();
+  assert.equal(menu.props.routeSegments[0].mode, 'car', 'opening navigation tabs does not change transport mode');
   assert.equal(menu.props.isGuiding, true);
-  menu.find('TouchableOpacity', '안내 메뉴').props.onPress(); menu.render();
-  menu.find('TouchableOpacity', '도보').props.onPress(); await menu.settle();
-  menu.response(menu.requests.shift(), route(menu.props.locations[0])); await menu.settle();
-  assert.equal(menu.props.routeSegments[0].mode, 'walk');
-  assert.equal(menu.find('Navigation'), undefined, 'walking releases the vehicle SDK overlay');
 
+  checkpoint='phoneWalk';
   const phoneWalk = createScreen({ nativeWalking: true });
   phoneWalk.props.locations = [visit(1, 129.01)];
   phoneWalk.props.routeSegments = [{ ...route(phoneWalk.props.locations[0]).segments[0], mode: 'walk', destinationKey: '1' }];
@@ -524,12 +568,24 @@ const route = (target) => ({ segments: [{ routePriority: 'TIME', routeCompared: 
   phoneWalk.find('TouchableOpacity', '내 위치로 돌아가기').props.onPress(); phoneWalk.render();
   assert.equal(phoneWalk.find('WalkingMap').props.recenterRequest, 1);
   assert.equal(phoneWalk.find('WalkingMap').props.headingFollow, true);
-  phoneWalk.find('WalkingMap').props.onMapPress(); phoneWalk.render();
-  assert.equal(phoneWalk.props.isGuiding, true, 'closing the bottom card never stops guidance');
-  assert.ok(phoneWalk.find('TouchableOpacity', '안내 정보 펼치기'));
-  phoneWalk.find('TouchableOpacity', '안내 정보 펼치기').props.onPress(); phoneWalk.render();
+  phoneWalk.props.isActive = false;phoneWalk.render();
+  assert.equal(phoneWalk.find('WalkingMap').props.mapActive, false, 'leaving the tab pauses the native surface');
+  assert.equal(phoneWalk.props.isGuiding, true, 'pausing the surface preserves guidance');
+  phoneWalk.props.isActive = true;phoneWalk.render();
+  assert.equal(phoneWalk.find('WalkingMap').props.mapActive, true);
   phoneWalk.find('WalkingMap').props.onError({ nativeEvent: { message: 'map unavailable' } }); phoneWalk.render();
   assert.equal(phoneWalk.find('WalkingMap'), undefined);
   assert.equal(phoneWalk.find('MapCanvas').props.isGuiding, true, 'map initialization failure retains walking guidance on the fallback surface');
+  const stoppedWalk = createScreen({ nativeWalking: true });
+  stoppedWalk.props.locations = [visit(1, 129.01)];
+  stoppedWalk.props.routeSegments = [{ ...route(stoppedWalk.props.locations[0]).segments[0], mode: 'walk', destinationKey: '1' }];
+  stoppedWalk.props.isGuiding = true; stoppedWalk.render();
+  assert.ok(stoppedWalk.find('WalkingMap'), 'walking guidance mounts its native surface');
+  stoppedWalk.find('TouchableOpacity', '안내 종료').props.onPress(); stoppedWalk.render();
+  stoppedWalk.alerts.at(-1)[2].find(button => button.text === '안내 종료').onPress(); stoppedWalk.render();
+  assert.equal(stoppedWalk.find('WalkingMap'), undefined, 'confirmed stop removes the native walking surface');
+  assert.ok(stoppedWalk.find('MapCanvas'), 'confirmed stop retains the base map');
+  assert.equal(stoppedWalk.find('MapCanvas').props.isGuiding, false, 'the base map exits guidance too');
+  assert.equal(stoppedWalk.find('MapCanvas').props.roadPath.length, 0, 'the stopped route is cleared');
   console.log('Single-place map checks passed: SDK ownership, recommendation, progress, arrival, native walking controls and fallback');
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().catch(error => { console.error(error); process.exitCode = 1; }).finally(()=>clearTimeout(watchdog));

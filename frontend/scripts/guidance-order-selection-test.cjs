@@ -22,7 +22,7 @@ async function stop(app) {
   assert.deepEqual(ids(app), [1, 2, 3, 4, 5, 6], 'starting at the current first stop retains order');
   await stop(app);
   await start(app, 6);
-  assert.deepEqual(ids(app), [6, 5, 4, 3, 2, 1], 'a new first stop orders the remaining visits locally from that stop');
+  assert.deepEqual(ids(app), [6, 1, 2, 3, 4, 5], 'a new first stop preserves the relative order of all other visits');
   assert.equal(app.orderRequests.length, 0, 'neither start calls the order API');
   app.find('Navigation').props.onProgress({ nativeEvent: { destinationKey: '6', distance: 1500, duration: 450 } }); app.render();
   const controls = app.nodes().find(node => node.props.onLayout && Array.isArray(node.props.style) && node.props.style[0]?.zIndex === 18);
@@ -36,9 +36,9 @@ async function stop(app) {
   assert.equal(app.requests.length, routeRequestsBeforeLayout, 'drawing refresh never requests a route');
   assert(rail.props.style[1].bottom >= controls.props.style[1].bottom + 260 + 24, 'rail clears measured controls and its position indicator');
   await stop(app);
-  assert.deepEqual(ids(app), [6, 5, 4, 3, 2, 1], 'ending guidance preserves the new order');
+  assert.deepEqual(ids(app), [6, 1, 2, 3, 4, 5], 'ending guidance preserves the new order');
   app.find('MapCanvas').props.onCurrentLocationChange({ lat: 35.2, lng: 129.2 }); app.render(); await app.settle();
-  assert.deepEqual(ids(app), [6, 5, 4, 3, 2, 1], 'GPS changes preserve order');
+  assert.deepEqual(ids(app), [6, 1, 2, 3, 4, 5], 'GPS changes preserve order');
   assert.equal(app.orderRequests.length, 0);
   console.log('PASS: first-stop selection, ordinary start/stop, GPS stability, no order API, and measured rail separation');
 })().catch(error => { console.error(error); process.exitCode = 1; });

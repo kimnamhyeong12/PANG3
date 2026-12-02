@@ -29,6 +29,65 @@ import java.util.stream.Collectors;
 
 @Service
 public class TaskService {
+    public static final int DAILY_VISIT_LIMIT = 10;
+    public static LocalDate today() { return LocalDate.now(java.time.ZoneId.of("Asia/Seoul")); }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> dailyCapacity(Long userId) {
+        LocalDate day = today();
+        long count = taskRepository.countPlannedForDay(userId, day);
+        return Map.of("date", day.toString(), "limit", DAILY_VISIT_LIMIT,
+                "count", count, "remaining", Math.max(0, DAILY_VISIT_LIMIT - count));
+    }
+
+    /** All admissions serialize on the account row, including concurrent imports/transfers. */
+    public void requireDailyCapacity(Long userId, LocalDate day, int additional) {
+        lockCreator(userId);
+        long count = taskRepository.countPlannedForDay(userId, day);
+        if (additional > 0 && count + additional > DAILY_VISIT_LIMIT) {
+            throw new IllegalArgumentException("하루 방문지는 최대 10개입니다. " + day + " 방문지가 "
+                    + count + "개 있어 최대 " + Math.max(0, DAILY_VISIT_LIMIT - count) + "개까지 추가할 수 있습니다.");
+        }
+    }
+
+    public void requireCapacityForBodies(Long userId, List<Map<String, Object>> bodies) {
+        lockCreator(userId);
+        int additions = 0;
+        for (var body : bodies) {
+            String key = RequestKeys.optional(body.get("requestKey"));
+            if (key == null || taskRepository.findByCreatedBy_UserIdAndCreationRequestKey(userId, key).isEmpty()) additions++;
+        }
+        requireDailyCapacity(userId, today(), additions);
+    }
+
+    @Transactional
+    public List<Map<String, Object>> createBatchFromFrontendBodies(Long userId, List<Map<String, Object>> bodies) {
+        if (bodies.stream().anyMatch(body -> !Objects.equals(userId, toLong(body.get("createdByUserId"), body.get("userId")))))
+            throw new IllegalArgumentException("로그인 사용자 정보가 일치하지 않습니다.");
+        requireCapacityForBodies(userId, bodies);
+        return bodies.stream().map(this::createFromFrontendBody).toList();
+    }
+
+    @Transactional
+    public List<Map<String, Object>> scheduleTasks(Long userId, List<Long> taskIds, LocalDate day) {
+        if (taskIds == null || taskIds.isEmpty() || taskIds.size() > DAILY_VISIT_LIMIT)
+            throw new IllegalArgumentException("방문지를 1~10개 선택해 주세요.");
+        lockCreator(userId);
+        List<Task> selected = taskIds.stream().distinct().sorted().map(this::getLockedById).toList();
+        for (Task task : selected) {
+            User owner = currentAssignee(task);
+            if (owner == null || !userId.equals(owner.getUserId()))
+                throw new IllegalArgumentException("본인 담당 방문지만 추가할 수 있습니다.");
+            requireEditor(task.getTaskId(), userId);
+            if ("complete".equals(task.getTaskStatus()) && !day.equals(task.getScheduledDate() != null ? task.getScheduledDate() : task.getWorkDate()))
+                throw new IllegalArgumentException("완료한 방문지의 업무 날짜는 변경할 수 없습니다.");
+        }
+        int additions = (int) selected.stream().filter(t -> !day.equals(
+                t.getScheduledDate() != null ? t.getScheduledDate() : t.getWorkDate())).count();
+        requireDailyCapacity(userId, day, additions);
+        for (Task task : selected) task.setScheduledDate(day);
+        return taskRepository.saveAll(selected).stream().map(this::toFrontendMap).toList();
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.fieldwork.repository.TaskTransferRequestRepository transferRequests;
@@ -167,8 +226,8 @@ public class TaskService {
 
         String requestKey = RequestKeys.optional(body.get("requestKey"));
         String requestHash = requestKey == null ? null : RequestKeys.bodyHash(body);
+        lockCreator(createdByUserId);
         if (requestKey != null) {
-            lockCreator(createdByUserId);
             Task previous = taskRepository.findByCreatedBy_UserIdAndCreationRequestKey(createdByUserId, requestKey).orElse(null);
             if (previous != null) {
                 RequestKeys.same(previous.getCreationRequestHash(), requestHash);
@@ -243,6 +302,7 @@ public class TaskService {
         task.setScheduledDate(
                 requestedScheduledDate != null ? requestedScheduledDate : originalWorkDate
         );
+        requireDailyCapacity(createdByUserId, task.getScheduledDate(), 1);
 
         applyStatusTransition(task, firstNonBlank(
                 str(body.get("taskStatus")),
@@ -336,11 +396,12 @@ public class TaskService {
     @Transactional
     public Map<String, Object> updateScheduledDate(Long taskId, String scheduledDate) {
         Task task = getById(taskId);
+        User owner = currentAssignee(task);
+        if (owner == null) throw new IllegalArgumentException("담당자가 없는 방문지입니다.");
         LocalDate parsed = (scheduledDate == null || scheduledDate.isBlank())
-                ? LocalDate.now()
+                ? today()
                 : LocalDate.parse(scheduledDate.trim());
-        task.setScheduledDate(parsed);
-        return toFrontendMap(taskRepository.save(task));
+        return scheduleTasks(owner.getUserId(), List.of(taskId), parsed).get(0);
     }
 
     @Transactional

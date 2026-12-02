@@ -18,6 +18,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { apiFetch as fetch, session, subscribeAuthExpired, liveSync } from './utils/auth';
 
 import AppErrorBoundary from './components/AppErrorBoundary';
+import AppGuideHost from './components/AppGuideHost';
 import LocalReportHost from './components/LocalReportHost';
 import { CustomAlertHost, showAlert } from './components/CustomAlert';
 import { colors } from './constants/design';
@@ -499,6 +500,18 @@ function AppContent() {
       if (workPlanRef.current.key !== key) await loadWorkspaceLocations();
       if (workPlanRef.current.key !== key || workspaceCacheKey() !== key) return false;
       const { rows, choices } = workPlanRef.current;
+      const selectedIds = [...new Set(items.filter(row => row.status !== 'complete').map(row => Number(row.taskId ?? row.id)))];
+      if (!selectedIds.length) return false;
+      const currentIds = new Set((currentRouteRef.current.locations || []).map(row => Number(row.taskId ?? row.id)));
+      const additions = selectedIds.filter(id => !currentIds.has(id)).length;
+      if (currentIds.size + additions > 10)
+        throw new Error(`하루 방문지는 최대 10개입니다. 현재 ${currentIds.size}개가 있어 최대 ${Math.max(0, 10 - currentIds.size)}개까지 추가할 수 있습니다.`);
+      const response = await fetch(`${API_BASE_URL}/api/locations/schedule`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ taskIds: selectedIds }),
+      });
+      const scheduled = await response.json();
+      if (!response.ok) throw new Error(scheduled?.message || '오늘 방문지에 추가하지 못했습니다.');
+      if (workPlanRef.current.key !== key || workspaceCacheKey() !== key) return false;
       const updated = { ...choices };
       items.filter((row) => row.status !== 'complete').forEach((row) => {
         updated[assignmentKey(row)] = calendarDayKey;
@@ -509,7 +522,7 @@ function AppContent() {
       await loadWorkspaceLocations();
       return true;
     } catch (error) {
-      showAlert('저장 실패', '업무 선택을 저장하지 못했습니다. 다시 시도하세요.');
+      showAlert('업무 추가 실패', error.message || '업무 선택을 저장하지 못했습니다. 다시 시도하세요.');
       return false;
     } finally {
       planBusyRef.current = false;
@@ -1075,6 +1088,7 @@ function AppContent() {
     <CustomAlertHost />
   </SafeAreaView></SafeAreaProvider>;
   return (
+    <AppGuideHost userId={user?.userId}>{onShowGuide => (
     <SafeAreaProvider>
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View
@@ -1147,8 +1161,8 @@ function AppContent() {
               onCreated={(group) => {
                 rememberAvailableGroup(group);
                 selectActiveGroup(group);
-                setGroupWorkspaceTab('dashboard');
-                go('groupHome', { replace: true });
+                setGroupWorkspaceTab('settings');
+                go('groupWorkspace', { replace: true });
               }}
             />
           )}
@@ -1427,6 +1441,7 @@ function AppContent() {
             <SettingsScreen
               user={user}
               activeGroup={activeGroup}
+              onShowGuide={onShowGuide}
               onBack={() => goBack('mapDirect')}
               onUpdatedUser={setUser}
               onLogout={handleLogout}
@@ -1654,6 +1669,7 @@ function AppContent() {
       </View>
     </SafeAreaView>
     </SafeAreaProvider>
+    )}</AppGuideHost>
   );
 }
 

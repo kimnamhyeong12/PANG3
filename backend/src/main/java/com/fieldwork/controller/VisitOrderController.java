@@ -15,6 +15,8 @@ public class VisitOrderController {
             String cacheScope, Boolean guidanceStart) {}
     @PostMapping("/order")
     public Map<String, Object> recommend(@RequestBody OrderRequest body) {
+        if (body.locations() == null || body.locations().size() > com.fieldwork.service.TaskService.DAILY_VISIT_LIMIT)
+            throw new IllegalArgumentException("경로최적화는 방문지 최대 10개까지 가능합니다.");
         String walkingKey = null;
         return guard.call("order", body, walkingKey, () -> service.recommend(body.currentLocation(), body.locations(), body.returnLocation(), body.pinnedKey(),
                 body.transportMode() == null ? "car" : body.transportMode(), walkingKey,

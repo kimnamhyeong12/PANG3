@@ -15,6 +15,19 @@ public class PhotoLocationController {
 
     public PhotoLocationController(PhotoLocationService service) { this.service = service; }
 
+    @PostMapping(path = "/batch", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, Object> createBatch(
+            @RequestParam(value = "createdByUserId", required = false) Long createdByUserId,
+            @RequestParam(value = "groupId", required = false) Long groupId,
+            @RequestParam("items") String items,
+            @RequestPart("photos") java.util.List<MultipartFile> photos,
+            @RequestHeader("Idempotency-Key") String requestKey) throws Exception {
+        var input = new com.fasterxml.jackson.databind.ObjectMapper().readValue(items,
+                new com.fasterxml.jackson.core.type.TypeReference<java.util.List<PhotoLocationService.PhotoInput>>() {});
+        return service.createBatch(CurrentUser.require(createdByUserId), groupId, input, photos,
+                com.fieldwork.service.RequestKeys.require(requestKey));
+    }
+
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> create(
             @RequestParam(value = "createdByUserId", required = false) Long createdByUserId,

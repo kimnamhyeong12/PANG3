@@ -82,21 +82,26 @@ babel.transformSync(groupSource, { configFile: false, babelrc: false, parserOpts
   plugins: [() => ({ visitor: { VariableDeclarator(node) {
     if (node.node.id.name === 'buildMapHtml') buildGroupMap = node.node.init;
   } } })] });
+const stableSource = fs.readFileSync(path.join(__dirname, '../utils/stableMapViewport.js'), 'utf8').replace(/export /g, '');
+const stableMapViewportSource = vm.runInNewContext(stableSource + '\nstableMapViewportSource;');
 const groupHtml = vm.runInNewContext(`(${generate(buildGroupMap).code})`, {
-  safeJson: JSON.stringify, KAKAO_JAVASCRIPT_KEY: '', UNASSIGNED_COLOR: '#999', MIXED_AREA_COLOR: '#888',
+  stableMapViewportSource, safeJson: JSON.stringify, KAKAO_JAVASCRIPT_KEY: '', UNASSIGNED_COLOR: '#999', MIXED_AREA_COLOR: '#888',
   colors: { pending: '#c87', warning: '#be9', success: '#4F9588' },
 })({ boundaries: { features: [{ properties: { adm_cd: '2110010', adm_nm: '하단동' },
   geometry: { type: 'Polygon', coordinates: [[[128.9, 35], [129, 35.1], [128.9, 35]]] } }] },
   assignments: [{ latitude: 37.5, longitude: 127, status: 'complete' }], memberColors: {} });
 const overlays = [];
 const maps = { LatLng, LatLngBounds,
-  Map: class { setBounds(...args) { boundsCall = args; } },
+  Map: class { setBounds(...args) { boundsCall = args; } getCenter(){return null;} getLevel(){return 4;} relayout(){} },
   CustomOverlay: class { constructor(options) { overlays.push(options); } },
   event: { addListener() {} }, load: fn => fn(),
 };
+const frames=[];
 vm.runInNewContext(groupHtml.split('<script>').at(-1).split('</script>')[0], {
-  kakao: { maps }, document: { getElementById: () => ({}), createElement: () => ({ style: {} }) },
+  kakao: { maps }, document: { getElementById: () => ({style:{},clientWidth:400,clientHeight:600,addEventListener(){}}), createElement: () => ({ style: {} }) },
+  window: {addEventListener(){},ReactNativeWebView:{postMessage(){}}}, requestAnimationFrame: fn => { frames.push(fn); return frames.length; },
 });
+while(frames.length)frames.shift()();
 assert(boundsCall[0].points.every(point => point.lat < 36), 'distant visits must not widen the district viewport');
 assert.deepEqual(Array.from(boundsCall.slice(1)), [12, 12, 12, 12]);
 assert(overlays[0].content.innerHTML.includes('#4F9588'), 'finished group markers use the work-after color');

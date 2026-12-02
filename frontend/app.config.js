@@ -44,4 +44,14 @@ function withAppWindowColors(expoConfig) {
   });
 }
 
+
+if (process.env.NODE_ENV === 'production' || ['production', 'release'].includes(process.env.EAS_BUILD_PROFILE)) {
+  const value = process.env.EXPO_PUBLIC_API_BASE_URL || '';
+  let url;
+  try { url = new URL(value); } catch { throw new Error('출시 빌드는 HTTPS API 주소가 필요합니다.'); }
+  if (url.protocol !== 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+    throw new Error('출시 빌드는 HTTPS API 주소가 필요합니다.');
+  }
+}
+
 module.exports = { ...config, plugins: [...config.plugins, withKakaoNavigationKey, withAppWindowColors] };

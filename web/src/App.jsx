@@ -12,7 +12,6 @@ import TransferPage from './pages/TransferPage.jsx';
 import MapPage from './pages/MapPage.jsx';
 import VisitReportPage from './pages/VisitReportPage.jsx';
 import ReportsPage from './pages/ReportsPage.jsx';
-import PublicDataPage from './pages/PublicDataPage.jsx';
 import SettingsPage from './pages/AccountSettingsPage.jsx';
 import GroupsPage from './pages/GroupsPage.jsx';
 import GroupStatusPage from './pages/GroupStatusPage.jsx';

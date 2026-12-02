@@ -14,7 +14,12 @@ async function screen(platform = 'android', fail = false, folderFail = false) {
   const jsx = (type, props) => ({ type, props: props || {} });
   const dependencies = {
     react, 'react/jsx-runtime': { jsx, jsxs: jsx },
-    'react-native': { Platform: { OS: platform }, ScrollView: 'ScrollView', Text: 'Text', View: 'View', StyleSheet: { create: value => value } },
+    'react-native': { Platform: { OS: platform }, ScrollView: 'ScrollView', TouchableOpacity: 'TouchableOpacity', Pressable: 'Pressable', Text: 'Text', View: 'View', StyleSheet: { create: value => value } },
+    '../utils/localReports': { generateLocalReport: async () => { throw Error('Use the injected report preparation fixture'); } },
+    '../utils/reportName': { cleanReportName: value => String(value || '').trim() },
+    '../utils/screenBack': { useScreenBackHandler() {} },
+    '@react-native-async-storage/async-storage': { getItem: async () => null, setItem: async () => {}, removeItem: async () => {} },
+    'expo-file-system': { File: class { exists = true; } },
     '../utils/auth': { apiFetch: async url => ({ ok: true, text: async () => JSON.stringify({ progressId: Number(url.match(/task-progress\/(\d+)/)[1]), progressStatus: 'complete', createdAt: '2026-10-15' }) }), downloadProtectedFile() {} },
     '../utils/reportFiles': { prepareIndividualReport: async ({ progressId }) => { prepared.push(progressId); return { progressId, name: `현장 ${progressId}`, filename: `현장_${progressId}.hwpx`, uri: `file:///cache/${progressId}.hwpx` }; } },
     '../utils/reportAvailability': { canDownloadReport: value => value.progressStatus === 'complete' },
@@ -35,7 +40,7 @@ async function screen(platform = 'android', fail = false, folderFail = false) {
   const props = { downloadInfo: { userId: 1, progressIds: [11,22] } };
   function render() { cursor=0; tree=module.exports.default(props); const pending=effects; effects=[]; pending.forEach(fn=>fn()); }
   const nodes = () => { const all=[]; function walk(node) { if (Array.isArray(node)) return node.forEach(walk); if (!node?.props) return; all.push(node); walk(node.props.children); } walk(tree); return all; };
-  const button = title => nodes().find(node=>node.props.title===title);
+  const button = label => nodes().find(node => node.props.title === label || node.props.accessibilityLabel === label || (node.props.accessibilityLabel !== '아직 받지 않은 보고서 전체 다운로드' && node.props.accessibilityLabel?.endsWith(` ${label}`)));
   const settle = async () => { for(let i=0;i<8;i++) await Promise.resolve(); render(); };
   render(); await settle();
   return { saved,shared,prepared,opened,render,settle,button,nodes };
@@ -45,11 +50,13 @@ async function screen(platform = 'android', fail = false, folderFail = false) {
   const app=await screen();
   await app.button('다운로드').props.onPress(); await app.settle();
   assert.equal(app.saved.length,1); assert.deepEqual(app.prepared,[11]); assert.equal(app.shared.length,0,'Android download never opens the share sheet');
-  assert.ok(app.nodes().some(node=>node.props.children==='Download/외근도우미/다운로드에 저장했습니다.'));
+  assert.ok(app.nodes().some(node=>node.props.children==='Download/외근도우미/다운로드'));
+  assert.deepEqual(app.opened,[],'saving does not interrupt the download screen');
+  await app.button('저장 폴더 열기').props.onPress(); await app.settle();
   assert.deepEqual(app.opened,[1]);
-  await app.button('2개 모두 다운로드').props.onPress(); await app.settle();
-  assert.equal(app.saved.length,3,'batch download saves both reports'); assert.deepEqual(app.prepared,[11,22],'prepared files are reused');
-  assert.deepEqual(app.opened,[1,3],'opens folder once after all batch saves');
+  await app.button('아직 받지 않은 보고서 전체 다운로드').props.onPress(); await app.settle();
+  assert.equal(app.saved.length,2,'batch download saves only reports not already downloaded'); assert.deepEqual(app.prepared,[11,22],'prepared files are reused');
+  assert.deepEqual(app.opened,[1],'batch download does not automatically open another app');
   const failed=await screen('android',true);
   await failed.button('다운로드').props.onPress(); await failed.settle();
   assert.ok(failed.nodes().some(node=>node.props.children==='저장 공간 부족')); assert.equal(failed.shared.length,0);
@@ -57,7 +64,9 @@ async function screen(platform = 'android', fail = false, folderFail = false) {
   const noFolder=await screen('android',false,true);
   await noFolder.button('다운로드').props.onPress(); await noFolder.settle();
   assert.equal(noFolder.saved.length,1);
-  assert.ok(noFolder.nodes().some(node=>typeof node.props.children==='string' && node.props.children.startsWith('파일은 저장됐습니다.')));
+  await noFolder.button('저장 폴더 열기').props.onPress(); await noFolder.settle();
+  assert.ok(noFolder.nodes().some(node=>node.props.children==='폴더 앱 없음'));
+  assert.equal(noFolder.saved.length,1,'folder failure does not repeat the saved download');
   const ios=await screen('ios'); await ios.button('다운로드').props.onPress(); await ios.settle();
   assert.equal(ios.saved.length,0); assert.equal(ios.shared.length,1,'iOS retains the platform share/save flow');
   console.log('Report download checks passed: direct Android save, batch, cache reuse, failure and iOS');

@@ -21,6 +21,7 @@ import { captureRef } from 'react-native-view-shot';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { showAlert } from './CustomAlert';
 import { localImageForEditing } from '../utils/auth';
+import FeatureGuide from './FeatureGuide';
 
 const SCREEN = Dimensions.get('window');
 
@@ -68,7 +69,10 @@ export default function PhotoMarkupEditor({
   uri,
   onCancel,
   onComplete,
+  guideUserId,
+  showToolGuide = true,
 }) {
+  const toolsRef = useRef(null);
   const insets = useSafeAreaInsets();
   const stageRef = useRef(null);
   const originalSizeRef = useRef(null);
@@ -687,6 +691,9 @@ export default function PhotoMarkupEditor({
 
   const save = () => runEdit(
     async () => {
+      if (currentUri === originalUriRef.current && !paths.length && activePath.length < 2 && !hasPendingCrop()) {
+        return { uri, ...imageSize };
+      }
       const result = await renderImage(cropMode);
       return ImageManipulator.manipulateAsync(result.uri, [], { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG });
     },
@@ -995,7 +1002,7 @@ export default function PhotoMarkupEditor({
           </View>
         </View>
 
-        <View style={styles.toolbar}>
+        <View ref={toolsRef} collapsable={false} style={styles.toolbar}>
           <TouchableOpacity style={styles.iconTool} accessibilityLabel="자르기" accessibilityState={{ selected: cropMode }} onPress={toggleCrop} disabled={saving || !canEdit}>
             <Ionicons name="crop-outline" size={29} color={cropMode ? colors.primary : colors.textSoft} />
           </TouchableOpacity>
@@ -1008,6 +1015,9 @@ export default function PhotoMarkupEditor({
         </View>
 
 
+        <FeatureGuide id="photo-edit-tools" userId={guideUserId} visible={visible && canEdit && showToolGuide && !saving}
+          targetRef={toolsRef} title="사진 편집 도구"
+          description={'자르기: 필요한 영역만 남겨요.\n펜: 사진 위에 필요한 부분을 표시해요.\n회전: 사진을 90도씩 돌려요.'} />
       </View>
     </Modal>
   );

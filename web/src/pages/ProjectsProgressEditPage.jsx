@@ -1,4 +1,5 @@
 import useLiveRevision from '../components/useLiveRevision.js';
+import useUnsavedChanges from '../components/useUnsavedChanges.js';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -47,19 +48,10 @@ export default function ProjectsProgressEditPage() {
   const dirty =
     data != null &&
     (title.trim() !== (data.reportName ?? '') || body !== (data.mainComment ?? ''));
+  useUnsavedChanges(dirty, busy);
 
   const liveRevision=useLiveRevision(['reports'], {dirty:dirty||busy, onConflict:()=>setMessage({type:'error',text:'다른 기기에서 보고서가 변경되었습니다. 작성 중인 내용은 유지됩니다.'})});
   useEffect(()=>{if(liveRevision)load();},[liveRevision,load]);
-
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const warn = (e) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
 
   const save = async () => {
     setBusy(true);

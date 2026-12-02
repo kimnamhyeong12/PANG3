@@ -15,7 +15,6 @@ import { ScreenHeader } from '../components/ui';
 import { colors, radius, shadow, spacing } from '../constants/design';
 import { groupApi } from '../utils/groupApi';
 
-const KAKAO_REST_API_KEY = process.env.EXPO_PUBLIC_KAKAO_REST_API_KEY;
 
 const STATUS_META = {
   pending: { label: '작업 전', color: colors.pending },
@@ -362,9 +361,6 @@ const getAdministrativeRegion = async (
   lat,
   lng
 ) => {
-  if (!KAKAO_REST_API_KEY) {
-    return null;
-  }
 
   try {
     const url =
@@ -379,8 +375,7 @@ const getAdministrativeRegion = async (
       url,
       {
         headers: {
-          Authorization:
-            `KakaoAK ${KAKAO_REST_API_KEY}`,
+
         },
       }
     );

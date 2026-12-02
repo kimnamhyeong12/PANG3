@@ -1,5 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import { File } from 'expo-file-system';
+import { MAX_WORKBOOK_BYTES, validateWorkbookBytes, validateWorkbookSheet, workbookReadOptions } from '../utils/workbookLimits';
 import * as Sharing from 'expo-sharing';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -12,6 +14,8 @@ import PlaceSearchOverlay from './PlaceSearchOverlay';
 import ReportLocationPicker from './ReportLocationPicker';
 import { colors, radius, spacing } from '../constants/design';
 import { locationError, locationName, nameSettingsError, submitBulkRows, uploadContext } from '../utils/bulkUpload';
+import { assertVisitCapacity, ensureDailyVisitCapacity } from '../utils/dailyVisitLimit';
+import { apiFetch } from '../utils/auth';
 import { detectBulkImportSettings } from '../utils/bulkImportSettings';
 import { getInteractiveMapHtml } from '../utils/reportLocationMap';
 import { usablePhotoCoordinates } from '../utils/photoImport';
@@ -25,9 +29,9 @@ const rowProblem = row => [...new Set([
   locationError({ ...row, nameRequired: false }),
 ].filter(Boolean))].join(' / ');
 const displayRowName = row => row.nameRequired ? String(row.name ?? '').trim() || '이름 없음' : locationName(row);
-const readSheet = (book, name) => XLSX.utils.sheet_to_json(book.Sheets[name], { header: 1, defval: '', blankrows: true, raw: false });
+const readSheet = (book, name) => { validateWorkbookSheet(book.Sheets[name], XLSX); return XLSX.utils.sheet_to_json(book.Sheets[name], { header: 1, defval: '', blankrows: true, raw: false }); };
 
-export default function BulkUploadModal({ visible, onClose, userId, groupId, onDataChanged, initialLocation, apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL }) {
+export default function BulkUploadModal({ visible, onClose, userId, groupId, onDataChanged, initialLocation, currentVisitCount = 0, apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL }) {
   const insets = useSafeAreaInsets();
   const viewport = useWindowDimensions();
   const [fileName, setFileName] = useState('');
@@ -130,8 +134,12 @@ export default function BulkUploadModal({ visible, onClose, userId, groupId, onD
         'application/vnd.ms-excel', 'text/csv', 'text/comma-separated-values'], copyToCacheDirectory: true, multiple: false });
       if (result.canceled || !result.assets?.length || version !== generation.current) return;
       const file = result.assets[0];
-      const base64 = await FileSystem.readAsStringAsync(file.uri, { encoding: FileSystem.EncodingType.Base64 });
-      const book = XLSX.read(base64, { type: 'base64' });
+      const local = new File(file.uri);
+      if (!local.size || local.size > MAX_WORKBOOK_BYTES) throw Error('5MB 이하의 엑셀·CSV 파일을 선택해 주세요.');
+      const bytes = await local.bytes();
+      validateWorkbookBytes(bytes);
+      const book = XLSX.read(bytes, { ...workbookReadOptions, type: 'array' });
+      if (book.SheetNames.length > 20) throw Error('시트는 파일당 20개 이하로 나누어 주세요.');
       const first = book.SheetNames[0];
       if (!first) throw new Error('파일에서 시트를 찾을 수 없습니다.');
       const rows = readSheet(book, first);
@@ -167,15 +175,23 @@ export default function BulkUploadModal({ visible, onClose, userId, groupId, onD
     try {
       if (settingsError) throw new Error(settingsError);
       if (!validRows.length) throw new Error('등록할 수 있는 방문지가 없습니다. 확인 필요한 항목을 수정해 주세요.');
+      assertVisitCapacity(currentVisitCount, validRows.length);
       context = uploadContext(userId, groupId, apiBaseUrl);
     } catch (error) { showAlert('등록 준비 확인', error.message); return; }
     uploadLock.current = true; setUploading(true); setRefreshError('');
     const version = generation.current;
     setUploadResult({ totalCount: validRows.length, processedCount: 0, savedCount: 0, failedCount: 0, failures: [], unknownCount: 0, pendingCount: validRows.length });
+    let submitted = false;
     try {
+      await ensureDailyVisitCapacity(apiBaseUrl, validRows.length, apiFetch);
+      submitted = true;
       const result = await submitBulkRows({ rows: validRows, context, onProgress: result => { if (version === generation.current) setUploadResult(result); } });
       if (version === generation.current) setUploadResult(result);
     } catch (error) {
+      if (!submitted) {
+        if (version === generation.current) { setUploadResult(null); showAlert('방문지 등록 제한', error.message); }
+        return;
+      }
       if (version === generation.current) setUploadResult({ totalCount: validRows.length, processedCount: 0, savedCount: 0, failedCount: 0,
         failures: validRows.map(row => ({ rowNumber: row.rowNumber, reason: '등록 결과 확인 필요' })), unknownCount: validRows.length, pendingCount: 0,
         requestError: error?.message || '등록 결과를 확인하지 못했습니다.' });

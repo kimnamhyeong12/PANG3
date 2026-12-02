@@ -17,6 +17,36 @@ public class LocationController {
         this.taskService = taskService;
     }
 
+    @GetMapping("/daily-capacity")
+    public Map<String, Object> dailyCapacity() { return taskService.dailyCapacity(CurrentUser.id()); }
+
+    @PostMapping("/schedule")
+    public List<Map<String, Object>> schedule(@RequestBody Map<String, Object> body) {
+        return taskService.scheduleTasks(CurrentUser.id(), com.fieldwork.service.ProjectService.parseIds(body.get("taskIds"), "taskIds"), TaskService.today());
+    }
+
+    @PostMapping("/batch")
+    public List<Map<String, Object>> createBatch(@RequestBody List<Map<String, Object>> locations,
+                                                @RequestHeader("Idempotency-Key") String requestKey) {
+        if (locations == null || locations.isEmpty() || locations.size() > TaskService.DAILY_VISIT_LIMIT)
+            throw new IllegalArgumentException("방문지를 1~10개 선택해 주세요.");
+        Long userId = CurrentUser.id();
+        String key = com.fieldwork.service.RequestKeys.require(requestKey);
+        var bodies = new java.util.ArrayList<Map<String, Object>>();
+        for (int i = 0; i < locations.size(); i++) {
+            if (locations.get(i) == null) throw new IllegalArgumentException("빈 방문지 정보가 포함돼 있습니다.");
+            var input = new java.util.HashMap<>(locations.get(i));
+            CurrentUser.require(input.get("createdByUserId")); CurrentUser.require(input.get("userId"));
+            input.put("createdByUserId", userId);
+            // This endpoint admits today's map visits. Keep clock-derived defaults out
+            // of the request hash so an acknowledged-late replay works after midnight.
+            for (String field : List.of("workDate", "work_date", "scheduledDate", "scheduled_date")) input.remove(field);
+            input.put("requestKey", com.fieldwork.service.RequestKeys.rowKey(key, i + 1));
+            bodies.add(input);
+        }
+        return taskService.createBatchFromFrontendBodies(userId, bodies);
+    }
+
     /**
      * 로그인 사용자와 현재 그룹을 기준으로 방문지 조회
      */
@@ -94,8 +124,8 @@ public class LocationController {
         String scheduledDate = body != null && body.get("scheduledDate") != null
                 ? body.get("scheduledDate").toString()
                 : null;
-        taskService.requireEditor(id, CurrentUser.id());
-        return taskService.updateScheduledDate(id, scheduledDate);
+        java.time.LocalDate day = scheduledDate == null || scheduledDate.isBlank() ? TaskService.today() : java.time.LocalDate.parse(scheduledDate);
+        return taskService.scheduleTasks(CurrentUser.id(), List.of(id), day).get(0);
     }
 
     /**

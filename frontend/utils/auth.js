@@ -3,6 +3,8 @@ import { fetch as expoFetch } from 'expo/fetch';
 import { createChangeSync } from './changeSync';
 import { createSessionClient } from './sessionClient';
 import { File, Paths, Directory } from 'expo-file-system';
+import { prepareMutation, finishMutation } from './mutationKeys';
+import { kakaoLocalRequest } from './kakaoLocal';
 
 const KEY = 'pang3.auth.session.v1';
 const listeners = new Set();
@@ -17,8 +19,11 @@ export const session = createSessionClient({
 });
 export const liveSync = createChangeSync({ request: (path, options) => session.fetch(`${process.env.EXPO_PUBLIC_API_BASE_URL || ''}${path}`, options) });
 export const apiFetch = async (url, options = {}) => {
+  ({ url, options } = kakaoLocalRequest(url, options, process.env.EXPO_PUBLIC_API_BASE_URL || ''));
   const pathname = new URL(String(url)).pathname;
-  const response = await session.fetch(url, options);
+  const mutation = prepareMutation(url, options);
+  const response = await session.fetch(url, mutation ? { ...options, headers: { ...options.headers, 'Idempotency-Key': mutation.key } } : options);
+  if (response.ok && mutation) finishMutation(mutation, await response.clone().json().catch(() => null));
   if (response.ok && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(options.method)) {
     if (pathname.startsWith('/api/locations') || pathname.startsWith('/api/task-progress')) {
       const data = await response.clone().json().catch(() => null);

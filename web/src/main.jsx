@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { GroupProvider } from './context/GroupContext.jsx';
@@ -9,14 +9,13 @@ import './styles/layout.css';
 import './styles/redesign.css';
 import './styles/mapApp.css';
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <BrowserRouter>
+const router = createBrowserRouter([{ path: '*', element: (
       <AuthProvider>
         <GroupProvider>
           <App />
         </GroupProvider>
       </AuthProvider>
-    </BrowserRouter>
-  </React.StrictMode>
+) }]);
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode><RouterProvider router={router} /></React.StrictMode>
 );

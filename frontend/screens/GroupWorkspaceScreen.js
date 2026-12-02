@@ -1,6 +1,7 @@
 import useLiveRevision from '../utils/useLiveRevision';
 import { getSharedNotificationPreferences, updateSharedNotificationPreferences } from '../services/notificationService';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import FeatureGuide from '../components/FeatureGuide';
 import {
   ActivityIndicator,
   ScrollView,
@@ -79,6 +80,7 @@ export default function GroupWorkspaceScreen({
   // 보고서를 열거나 수정하는 동안 App 이 이 화면을 숨겨 둔 채 유지한다 (건별 보고서 거르기·폴더 유지)
   isActive = true,
 }) {
+  const inviteButtonRef = useRef(null);
   const liveRevision = useLiveRevision(['groups', 'transfers', 'tasks', 'preferences']);
   // H5: 프로젝트 탭 안 '프로젝트 | 건별 보고서' (건별 = 기존 그룹 보고서 전체보기 화면 그대로)
   // 보고서를 열었다 돌아와도(화면이 다시 그려져도) 보던 칸을 유지
@@ -262,7 +264,7 @@ export default function GroupWorkspaceScreen({
               suffix={`(${members.length}명)`}
             />
 
-            <GroupInviteLinkButton key={group.groupId} groupId={group.groupId} groupName={group.groupName || group.name} />
+            <GroupInviteLinkButton key={group.groupId} buttonRef={inviteButtonRef} groupId={group.groupId} groupName={group.groupName || group.name} />
             {loadingSettings && members.length === 0 ? (
               <View style={styles.loadingBox}>
                 <ActivityIndicator color={colors.primary} />
@@ -419,6 +421,9 @@ export default function GroupWorkspaceScreen({
           </>}
         </ScrollView>
       )}
+      <FeatureGuide id="group-invite" userId={user?.userId} visible={isActive && tab === 'settings' && !(group?.personal || group?.personalWorkspace || group?.workspaceType === 'PERSONAL')}
+        targetRef={inviteButtonRef} title="함께 일할 사람을 초대하세요"
+        description="이 버튼으로 초대 링크를 공유하세요. 상대방이 링크를 열고 로그인하면 그룹에 참여할 수 있어요." />
     </View>
   );
 }

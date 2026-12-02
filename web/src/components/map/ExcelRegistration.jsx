@@ -3,6 +3,7 @@ import { readImportWorkbook } from '../../lib/importWorkbook.js';
 import { registerBulkRows } from '../../lib/bulkRegistration.js';
 import { locationError, locationName, nameSettingsError } from '../../lib/bulkValidation.js';
 import { api } from '../../api/client.js';
+import { assertVisitCapacity } from '../../../../frontend/utils/dailyVisitLimit.js';
 import { detectBulkImportSettings } from '../../lib/bulkImportSettings.js';
 import Modal from '../Modal.jsx';
 import SelectionEmpty from '../SelectionEmpty.jsx';
@@ -34,7 +35,7 @@ export default function ExcelRegistration({ user, groupId, onSaved, onBusyChange
   async function read(e) {
     const file = e.target.files?.[0]; e.target.value = ''; if (!file || lock.current) return;
     lock.current = true; setBusy(true); setError('');
-    try { const XLSX = await import('xlsx'); workbook.current = readImportWorkbook(await file.arrayBuffer(), file.name, XLSX); sheetStates.current.clear(); const name = workbook.current.SheetNames[0]; if (!name) throw Error('파일에서 시트를 찾지 못했습니다.'); const values = XLSX.utils.sheet_to_json(workbook.current.Sheets[name], { header: 1, defval: '', blankrows: true, raw: false }); setFileName(file.name); setSheets(workbook.current.SheetNames); setSheet(name); setRaw(values); setSettings(detectBulkImportSettings(values)); setCorrections({}); setExcluded([]); setResult(null); setScreen('preview'); setLimit(20); }
+    try { if (file.size > MAX_WORKBOOK_BYTES) throw Error('5MB 이하의 엑셀·CSV 파일을 선택해 주세요.'); const XLSX = await import('xlsx'); workbook.current = readImportWorkbook(await file.arrayBuffer(), file.name, XLSX); sheetStates.current.clear(); const name = workbook.current.SheetNames[0]; if (!name) throw Error('파일에서 시트를 찾지 못했습니다.'); const values = XLSX.utils.sheet_to_json(workbook.current.Sheets[name], { header: 1, defval: '', blankrows: true, raw: false }); setFileName(file.name); setSheets(workbook.current.SheetNames); setSheet(name); setRaw(values); setSettings(detectBulkImportSettings(values)); setCorrections({}); setExcluded([]); setResult(null); setScreen('preview'); setLimit(20); }
     catch (e) { setError(e.message); } finally { lock.current = false; if (live.current) setBusy(false); }
   }
   const update = (key, value) => { if (!busy && !result) setSettings(old => ({ ...old, [key]: value })); };
@@ -43,7 +44,7 @@ export default function ExcelRegistration({ user, groupId, onSaved, onBusyChange
   async function save() {
     if (lock.current || result || !valid.length || settingsError) return;
     setConfirm(false); lock.current = true; setBusy(true); setError(''); setProgress(0);
-    try { const outcome = await registerBulkRows(valid, locations => { if (!live.current) throw Error('화면이 닫혀 전송을 중단했습니다.'); return api.post('/api/locations/bulk', { createdByUserId: user.userId, groupId, locations }); }, p => { if (live.current) setProgress(p.processedCount); }); if (live.current) { setResult(outcome); setScreen('result'); setLimit(20); } }
+    try { const capacity = await api.get('/api/locations/daily-capacity'); assertVisitCapacity(capacity.count, valid.length); const outcome = await registerBulkRows(valid, locations => { if (!live.current) throw Error('화면이 닫혀 전송을 중단했습니다.'); return api.post('/api/locations/bulk', { createdByUserId: user.userId, groupId, locations }); }, p => { if (live.current) setProgress(p.processedCount); }); if (live.current) { setResult(outcome); setScreen('result'); setLimit(20); } }
     catch (e) { if (live.current) setError(e.message); } finally { lock.current = false; if (live.current) setBusy(false); }
   }
   async function exportErrors() {
@@ -66,3 +67,4 @@ export default function ExcelRegistration({ user, groupId, onSaved, onBusyChange
     {map && edit && <LocationPicker initialPoint={{ lat: edit.lat, lng: edit.lng, address: edit.roadAddress }} onClose={() => setMap(false)} onPick={p => { setEdit(old => ({ ...old, roadAddress: p.address || old.roadAddress, lat: String(p.lat), lng: String(p.lng) })); setMap(false); }} />}
   </div>;
 }
+import { MAX_WORKBOOK_BYTES } from '../../../../frontend/utils/workbookLimits.js';

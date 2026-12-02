@@ -31,7 +31,7 @@ const Screen = load('../screens/ReportListScreen.js', {
   '../utils/useLiveRevision': () => 0,
   '../constants/design': design,
   '../components/MapWorkspaceSwitcher': 'MapWorkspaceSwitcher',
-  '../components/ProjectReportLink': 'ProjectReportLink',
+  '../components/FeatureGuide': 'FeatureGuide',
   '../utils/screenBack': { useScreenBackHandler() {} },
   '../utils/auth': { apiFetch() {} },
   '../utils/api': { API_BASE_URL: 'http://test' },
