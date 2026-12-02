@@ -8,9 +8,10 @@ with tempfile.TemporaryDirectory() as folder:
     key=pathlib.Path(folder)/'public.pem';key.write_bytes(base64.b64decode(PUBLIC_KEY))
     cipher=subprocess.run(['openssl','pkeyutl','-encrypt','-pubin','-inkey',str(key),'-pkeyopt','rsa_padding_mode:oaep','-pkeyopt','rsa_oaep_md:sha256'],input=detail.encode(),capture_output=True,check=True).stdout
     print('STARTUP_CAUSE_CIPHERTEXT='+base64.b64encode(cipher).decode())
-if 'Schema-validation:' not in logs:raise SystemExit('Captured cause is not the expected schema compatibility check; no container configuration changed.')
+if not ('permission denied for schema public' in logs and ('ProjectReportSchema' in logs or 'projectReportSchema' in logs)):
+    raise SystemExit('Captured cause is not the legacy startup DDL conflict; no container configuration changed.')
 override=pathlib.Path('.env.runtime-recovery.yml')
-override.write_text('services:\n  backend:\n    environment:\n      SPRING_JPA_HIBERNATE_DDL_AUTO: none\n')
+override.write_text('services:\n  backend:\n    environment:\n      SPRING_JPA_HIBERNATE_DDL_AUTO: none\n      SPRING_DATASOURCE_USERNAME: sahagu_admin\n      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Protected administrator setting is required}\n')
 override.chmod(0o600)
 p=subprocess.run(['docker','compose','-f','docker-compose.yml','-f',str(override),'up','-d','--no-deps','--force-recreate','backend'],capture_output=True)
 if p.returncode:raise SystemExit('Compatibility recovery failed; no secret or server log values were published.')
@@ -18,7 +19,7 @@ for _ in range(90):
     try:
         with urllib.request.urlopen('http://127.0.0.1:8080/api/auth/social/providers',timeout=3) as response:
             if response.status==200:
-                print('Runtime compatibility restored with limited database account and automatic DDL disabled.');break
+                print('Previous database identity temporarily restored for legacy startup DDL; automatic DDL remains disabled.');break
     except Exception:pass
     time.sleep(2)
 else:raise SystemExit('Runtime did not recover; inspect encrypted startup evidence before further changes.')
