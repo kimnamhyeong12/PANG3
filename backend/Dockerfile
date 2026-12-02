@@ -32,7 +32,8 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY ai/requirements.txt /app/ai/requirements.txt
-RUN pip install --no-cache-dir -r /app/ai/requirements.txt
+RUN pip install --no-cache-dir --upgrade pip==26.3 setuptools==84.2.1 \
+    && pip install --no-cache-dir -r /app/ai/requirements.txt
 
 COPY ai/app.py /app/ai/app.py
 COPY ai/compiled_report.py /app/ai/compiled_report.py

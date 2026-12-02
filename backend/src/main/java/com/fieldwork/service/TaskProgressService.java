@@ -104,7 +104,6 @@ public class TaskProgressService {
         progress.setFieldPhotos(fieldPhotos);
         syncReportStatus(task, progress);
         progress.setReportFilePath(null);
-        progress.setAiRefinedContent(null);
 
         progress = taskProgressRepository.saveAndFlush(progress);
         return toResponseMap(progress, task);
@@ -162,7 +161,6 @@ public class TaskProgressService {
 
         syncReportStatus(task, progress);
         progress.setReportFilePath(null);
-        progress.setAiRefinedContent(null);
         progress = taskProgressRepository.saveAndFlush(progress);
 
         return toResponseMap(progress, task);
@@ -188,7 +186,7 @@ public class TaskProgressService {
         record.setLocationAddress(str(body.get("locationAddress")));
         record.setLocationMapImage(mapImage != null && !mapImage.isEmpty()
             ? fileStorageService.saveMultipart(taskId, "map", mapImage) : null);
-        record.setReportFilePath(null); record.setAiRefinedContent(null);
+        record.setReportFilePath(null);
         if (isCurrentRecord(task, record)) syncTaskLocation(task, lat, lng);
         return toResponseMap(taskProgressRepository.saveAndFlush(record), task);
     }
@@ -308,7 +306,6 @@ public class TaskProgressService {
             validateReader(progress.getTask(), userId); validateDownloadable(progress);
             if (!snapshot.payload.equals(aiReportService.buildPayload(progress.getTask(), progress))) throw changed();
             progress.setReportFilePath((String) result.get("report_file"));
-            progress.setAiRefinedContent((String) result.get("ai_refined_content"));
             taskProgressRepository.save(progress);
             return toResponseMap(progress, progress.getTask());
         });
@@ -407,7 +404,6 @@ public class TaskProgressService {
         result.put("reportName", progress.getReportName());
         result.put("completedAt", progress.getCompletedAt() != null ? progress.getCompletedAt()
                 : "complete".equalsIgnoreCase(progress.getProgressStatus()) && isCurrentRecord(task, progress) ? task.getCompletedAt() : null);
-        result.put("aiRefinedContent", progress.getAiRefinedContent());
         result.put("createdAt", progress.getCreatedAt());
 
         result.put("detailAddress", task.getDetailAddress());

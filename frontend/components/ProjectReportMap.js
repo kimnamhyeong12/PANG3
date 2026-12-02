@@ -1,3 +1,4 @@
+import { mapWebViewSecurity } from '../utils/webViewSecurity';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -71,7 +72,7 @@ export default function ProjectReportMap({ items, activeN = null, onPick }) {
   const source = useMemo(() => ({ html: projectReportMapHtml([], process.env.EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY || ''), baseUrl: 'https://localhost/' }), []);
   if (!markers.length) return <Text style={{ color: colors.textSoft, fontSize: 12 }}>표시할 위치 정보가 없습니다.</Text>;
   return <View style={{ gap: 10 }}>
-    {failed ? <><Text style={{ color: colors.textSoft }}>지도를 불러오지 못했습니다.</Text><SecondaryButton title="지도 다시 불러오기" onPress={() => { setFailed(false); setRetry(n => n + 1); }}/></> : <View style={{ height: 300, borderRadius: 14, overflow: 'hidden' }}><WebView ref={view} key={retry} source={source} originWhitelist={['*']} javaScriptEnabled domStorageEnabled scrollEnabled={false} nestedScrollEnabled onLoadStart={() => { ready.current = false; }} onLayout={() => view.current?.injectJavaScript('window.relayoutReportMap?.();true;')} onError={() => setFailed(true)} onMessage={event => {
+    {failed ? <><Text style={{ color: colors.textSoft }}>지도를 불러오지 못했습니다.</Text><SecondaryButton title="지도 다시 불러오기" onPress={() => { setFailed(false); setRetry(n => n + 1); }}/></> : <View style={{ height: 300, borderRadius: 14, overflow: 'hidden' }}><WebView {...mapWebViewSecurity} ref={view} key={retry} source={source} originWhitelist={['*']} javaScriptEnabled domStorageEnabled scrollEnabled={false} nestedScrollEnabled onLoadStart={() => { ready.current = false; }} onLayout={() => view.current?.injectJavaScript('window.relayoutReportMap?.();true;')} onError={() => setFailed(true)} onMessage={event => {
         const data = event.nativeEvent.data;
         if (data === 'MAP_ERROR') { setFailed(true); return; }
         if (data === 'MAP_READY') { ready.current = true; view.current?.injectJavaScript(`window.updateReportMarkers?.(${JSON.stringify(latestMarkers.current).replace(/</g, '\\u003c')});window.setReportActiveMarker?.(${JSON.stringify(selection.current)});true;`); return; }

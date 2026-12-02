@@ -7,9 +7,9 @@ services:
     environment:
       - POSTGRES_USER=sahagu_admin
       - POSTGRES_DB=sahagu_fieldwork
-      - POSTGRES_PASSWORD=sahagu_local_pw
+      - POSTGRES_PASSWORD=${LOCAL_DB_PASSWORD:?Set a private local development password}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
 
   backend:
     platform: linux/amd64
@@ -19,12 +19,12 @@ services:
     depends_on:
       - db
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./backend/data:/app/data:ro
     environment:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/sahagu_fieldwork
       - SPRING_DATASOURCE_USERNAME=sahagu_admin
-      - SPRING_DATASOURCE_PASSWORD=sahagu_local_pw
+      - SPRING_DATASOURCE_PASSWORD=${LOCAL_DB_PASSWORD:?Set a private local development password}
       - SPRING_JPA_HIBERNATE_DDL_AUTO=update
       - KOREA_HOLIDAY_API_KEY

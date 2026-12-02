@@ -243,21 +243,16 @@ class Runner:
             if "frontend-babel" in check.get("needs", []) and not (self.root / "frontend/node_modules/@babel/core").is_dir():
                 missing.append("frontend node_modules/@babel/core")
             env = os.environ.copy()
-            env.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHON_DOTENV_DISABLED="1", GEMINI_API_KEY="", GOOGLE_API_KEY="")
+            env.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHON_DOTENV_DISABLED="1")
             if "report-python" in check.get("needs", []):
                 try:
-                    probe = subprocess.run([self.report_python(), "-c", "import PIL, hwpx, dotenv, google.genai, pillow_heif, inspect; assert 'PYTHON_DOTENV_DISABLED' in inspect.getsource(dotenv.main.load_dotenv)"],
+                    probe = subprocess.run([self.report_python(), "-c", "import PIL, hwpx, pillow_heif"],
                                            capture_output=True, env=env, timeout=30)
                     dependencies_ok = probe.returncode == 0
                 except (OSError, subprocess.SubprocessError):
                     dependencies_ok = False
                 if not dependencies_ok:
-                    missing.append("report Python dependencies / dotenv disable support")
-                import ast
-                tree = ast.parse((self.root / "ai/app.py").read_text(encoding="utf-8-sig"))
-                flags = [node.value.value for node in tree.body if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == "ENABLE_AI_ANALYSIS" for target in node.targets) and isinstance(node.value, ast.Constant)]
-                if flags != [False]:
-                    missing.append("AI analysis must remain disabled for offline pilot")
+                    missing.append("report Python dependencies")
             result.update(argv=argv, cwd=check["cwd"])
             if missing:
                 result["reason"] = "DEPENDENCY_MISSING: " + ", ".join(missing)

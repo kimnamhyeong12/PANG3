@@ -19,23 +19,14 @@ from hwpx_images import fix_hwpx_images
 
 CLIENT_RUNTIME = os.environ.get("FIELDWORK_CLIENT_RUNTIME") == "1"
 if not CLIENT_RUNTIME:
-    from dotenv import load_dotenv
-    from google import genai
     from pillow_heif import register_heif_opener
     register_heif_opener()
 
 AI_DIR = Path(__file__).resolve().parent
-if not CLIENT_RUNTIME:
-    load_dotenv(AI_DIR / ".env")
 
-API_KEY = os.environ.get("GEMINI_API_KEY")
-client = genai.Client(api_key=API_KEY) if API_KEY and not CLIENT_RUNTIME else None
 
 RESULT_PREFIX = "@@AI_RESULT@@"
 
-# 보고서에 "AI 현장 분석 의견" 문단을 넣을지 여부.
-# 사무 보고서에는 AI 요약/분석 텍스트 없이, 실제 입력한 사진·위치·의견만 들어가면 되므로 기본 False.
-ENABLE_AI_ANALYSIS = False
 
 
 
@@ -206,31 +197,12 @@ def group_field_photos(field_photos: list) -> list[dict]:
 # HWP 호환 docx 보고서 생성
 # ---------------------------------------------------------------------------
 
-def clean_markdown_for_hwp(text: str) -> str:
-    if not text:
-        return ""
-    cleaned = []
-    for line in text.split("\n"):
-        line = line.strip().replace("**", "")
-        line = re.sub(r"^#{1,6}\s*", "", line)
-        line = re.sub(r"^\*\s+", "- ", line)
-        if line.startswith("## "):
-            line = line.replace("## ", "■ ")
-        elif line.startswith("### "):
-            line = line.replace("### ", "  ○ ")
-        elif line.startswith("* "):
-            line = line.replace("* ", "  - ")
-        cleaned.append(line)
-    return "\n".join(cleaned)
-
-
 def create_fieldwork_report(report_data: dict, output_filename: str, document=None, save: bool = True) -> str:
     location_name = str(report_data.get("location_name") or "작업 현장")
     task_category = str(report_data.get("task_category") or "현장 점검")
     main_comment = str(report_data.get("main_comment") or "")
     map_image = report_data.get("map_image_path")
     photo_groups = report_data.get("photo_groups") or []
-    ai_refined = report_data.get("ai_refined_content") or ""
 
     # 1. 템플릿 로드
     template_path = Path(__file__).resolve().parent / "templates" / "template.hwpx"
@@ -356,8 +328,6 @@ def create_fieldwork_report(report_data: dict, output_filename: str, document=No
 
     overall_comment = "\n".join(dict.fromkeys(value for value in opinions if value))
     text_section("메모", overall_comment)
-    if ai_refined:
-        text_section("AI 현장 분석 의견", clean_markdown_for_hwp(ai_refined))
     if not save:  # 통합 보고서(compiled_report.py)가 같은 문서에 이어 쓰고 마지막에 한 번 저장한다 (D32)
         return output_filename
 
@@ -377,52 +347,6 @@ def create_fieldwork_report(report_data: dict, output_filename: str, document=No
     doc.save_to_path(str(out_path))
     fix_hwpx_images(str(out_path))  # 한글이 사진 왼쪽 위만 잘라 보이지 않도록 원본 크기 보정 (D32)
     return str(out_path.resolve())
-
-
-# ---------------------------------------------------------------------------
-# Gemini 분석 Core
-# ---------------------------------------------------------------------------
-
-def run_gemini_analysis(
-    image_path: str | None,
-    location_name: str,
-    field_memo: str,
-    main_comment: str,
-    photo_captions: list[str],
-) -> str:
-    if not client:
-        return "GEMINI_API_KEY가 설정되지 않았습니다. ai/.env 파일을 확인하세요."
-
-    if not image_path or not os.path.exists(image_path):
-        return "분석할 현장 사진이 없습니다."
-
-    captions_text = "\n".join(f"- {c}" for c in photo_captions if c) or "(없음)"
-    prompt = f"""
-당신은 현장 조사 및 시설물 점검 보고서 작성 전문가입니다.
-'{location_name}' 현장 사진과 담당자 메모를 바탕으로
-공식 행정 보고서에 넣을 '현장 상황 요약 및 조치 의견'을 작성하세요.
-
-[작성 원칙]
-1. 공문서체 (~함, ~임, ~요망)만 사용할 것.
-2. 사진에서 보이는 상세 피해 상태 및 위험도를 행정 공무원 관점으로 기술할 것.
-3. 기입된 현장 메모와 메인 코멘트 요구사항을 공문서 단어로 각색하여 누락 없이 반영할 것.
-
-[현장 메모]: {field_memo or "(없음)"}
-[메인 코멘트]: {main_comment or "(없음)"}
-[사진별 설명]:
-{captions_text}
-
-[공식 보고서 내용]:
-"""
-    try:
-        image_object = Image.open(image_path)
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=[image_object, prompt],
-        )
-        return (response.text or "").strip()
-    except Exception as e:
-        return f"GenAI API 오류: {e}"
 
 
 # ---------------------------------------------------------------------------
@@ -510,23 +434,6 @@ def run_pipeline(payload: dict, document=None, combined_path=None) -> dict:
             }
         )
 
-    primary_image = next(
-        (p["sanitized_path"] for p in sanitized_photos if p["sanitized_path"]),
-        map_sanitized,
-    )
-
-    if ENABLE_AI_ANALYSIS:
-        print("[Engine] Gemini 분석 시작...", file=sys.stderr)
-        ai_refined_content = run_gemini_analysis(
-            primary_image,
-            location_name,
-            field_memo,
-            main_comment,
-            captions,
-        )
-    else:
-        ai_refined_content = ""
-
     report_name = (
         f"위치도_및_현장사진_{safe_filename(location_name)}_{payload.get('progress_id', 'new')}_{uuid4().hex}.hwpx"
     )
@@ -542,7 +449,6 @@ def run_pipeline(payload: dict, document=None, combined_path=None) -> dict:
             "progress_status": payload.get("progress_status"),
             "map_image_path": map_sanitized,
             "photo_groups": groups,
-            "ai_refined_content": ai_refined_content,
         },
         combined_path or str(output_dir / report_name),
         document=document,
@@ -564,7 +470,6 @@ def run_pipeline(payload: dict, document=None, combined_path=None) -> dict:
         "task_category": task_category,
         "main_comment": main_comment,
         "field_memo": field_memo,
-        "ai_refined_content": ai_refined_content,
         "report_file": report_path,
         "error": None,
     }
@@ -582,7 +487,6 @@ def run_pipeline_safe(payload: dict) -> dict:
     except Exception as e:
         return {
             "ok": False,
-            "ai_refined_content": None,
             "report_file": None,
             "error": str(e),
         }
@@ -594,7 +498,7 @@ def run_pipeline_safe(payload: dict) -> dict:
 
 if __name__ == "__main__":
     print("=" * 57, file=sys.stderr)
-    print(" Saha-gu AI Report Engine", file=sys.stderr)
+    print(" Fieldwork Report Engine", file=sys.stderr)
     print("=" * 57, file=sys.stderr)
 
     payload = load_payload()
@@ -602,7 +506,6 @@ if __name__ == "__main__":
 
     if result.get("ok"):
         print(f"\n[완료] 보고서: {result.get('report_file')}", file=sys.stderr)
-        print(f"[AI 본문]\n{result.get('ai_refined_content')}", file=sys.stderr)
     else:
         print(f"\n[실패] {result.get('error')}", file=sys.stderr)
 

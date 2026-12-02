@@ -32,7 +32,6 @@ from PIL import Image
 Image.MAX_IMAGE_PIXELS = 20_000_000
 warnings.simplefilter('error', Image.DecompressionBombWarning)
 import app, compiled_report
-app.ENABLE_AI_ANALYSIS = False
 Path('/work/assets').mkdir(parents=True, exist_ok=True)
 `);
   let total = 0;

@@ -1,3 +1,4 @@
+import { mapWebViewSecurity } from '../utils/webViewSecurity';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -68,7 +69,7 @@ export default function ReportLocationPicker({ latitude, longitude, address, bui
     <View {...swipe} style={styles.container}>
       <ScreenHeader title={title} onBack={cancel} />
       <View style={styles.mapArea}>
-        <WebView ref={mapRef} source={{ html, baseUrl: 'https://localhost/' }} originWhitelist={['*']}
+        <WebView {...mapWebViewSecurity} ref={mapRef} source={{ html, baseUrl: 'https://localhost/' }} originWhitelist={['*']}
           style={styles.map} javaScriptEnabled domStorageEnabled scrollEnabled={false}
           pointerEvents={saving ? 'none' : 'auto'} overScrollMode="never"
           setBuiltInZoomControls={false} setDisplayZoomControls={false}

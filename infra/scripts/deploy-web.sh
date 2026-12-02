@@ -2,6 +2,7 @@
 # Build the web and update the document root used by the actual production domain.
 set -euo pipefail
 project_root="$(cd "$(dirname "$0")/../.." && pwd)"
+python3 "$project_root/infra/scripts/install-nginx-security.py"
 cd "$project_root/web"
 npm ci --no-audit --no-fund
 npm run build

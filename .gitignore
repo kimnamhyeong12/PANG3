@@ -12,6 +12,11 @@ src/main/resources/application-*.yml
 
 # env
 .env
+frontend/android/signing/
+frontend/signing/
+*.jks
+*.p12
+*.pfx
 .env.*
 
 # build

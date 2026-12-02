@@ -45,7 +45,6 @@ class ProjectProgressEditTest {
         Task task = new Task(); task.setTaskId(20L); task.setGroup(group);
         task.setRoadAddress("부산 사하구 하단동 492-1"); task.setTaskCategory("불법광고물");
         progress = new TaskProgress(); progress.setTask(task); progress.setMainComment("원본 본문");
-        progress.setAiRefinedContent("AI 정리"); progress.setReportFilePath("/reports/old.hwpx");
         List<Map<String, Object>> photos = new ArrayList<>();
         photos.add(new HashMap<>(Map.of("path", "/up/20/a.jpg", "comment", "작업 전|현수막 2매")));
         photos.add(new HashMap<>(Map.of("path", "/up/20/b.jpg", "comment", "제거 완료")));
@@ -80,7 +79,6 @@ class ProjectProgressEditTest {
         assertEquals("안내문 부착", progress.getFieldPhotos().get(1).get("comment"));
         assertEquals("/up/20/a.jpg", progress.getFieldPhotos().get(0).get("path"));
         assertNull(progress.getReportFilePath());
-        assertNull(progress.getAiRefinedContent());
         assertEquals("위치도 및 현장사진(부산 사하구 하단동 492-1, 불법광고물)", result.get("autoTitle"));
         assertEquals(true, result.get("canEdit"));
     }
@@ -90,7 +88,6 @@ class ProjectProgressEditTest {
         Map<String, Object> body = new HashMap<>(Map.of("expectedRevision", rev, "reportName", ""));
         service.update(5L, LEADER, body);
         assertNull(progress.getReportName());
-        assertEquals("AI 정리", progress.getAiRefinedContent());
         ResponseStatusException denied = assertThrows(ResponseStatusException.class,
                 () -> service.update(5L, OTHER, new HashMap<>(Map.of("expectedRevision", rev))));
         assertEquals(HttpStatus.FORBIDDEN.value(), denied.getStatusCode().value());

@@ -20,6 +20,7 @@ public class KakaoLocalService {
     private static final Set<String> PARAMETERS = Set.of("query","x","y","radius","page","size","sort","analyze_type","input_coord","output_coord");
     private final String key;
     private final RestTemplate rest;
+    private static final com.fieldwork.security.RequestBudget PROVIDER_BUDGET = new com.fieldwork.security.RequestBudget();
     @org.springframework.beans.factory.annotation.Autowired
     public KakaoLocalService(@Value("${kakao.rest-api-key:}") String key, @Value("${KAKAO_REST_API_KEY:}") String envKey) {
         this(configuredClient(), key.isBlank() ? envKey : key);
@@ -49,6 +50,8 @@ public class KakaoLocalService {
         if (path.startsWith("search/") && !parameters.containsKey("query")
                 || path.startsWith("geo/") && (!parameters.containsKey("x") || !parameters.containsKey("y"))) throw invalid();
         if (key.isBlank()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"지도 검색을 준비 중입니다.");
+        if (!PROVIDER_BUDGET.allow("local-search", 300, 60000, System.currentTimeMillis()))
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"지도 검색 요청이 많습니다. 잠시 후 다시 시도해 주세요.");
         var uri=UriComponentsBuilder.fromUriString("https://dapi.kakao.com/v2/local/"+path);
         parameters.forEach(uri::queryParam);
         var headers=new HttpHeaders();headers.set("Authorization","KakaoAK "+key);

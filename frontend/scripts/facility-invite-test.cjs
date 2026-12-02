@@ -3,7 +3,7 @@ const babel = require('../node_modules/@babel/core');
 function load(file, dependencies) {
   const output={exports:{}};
   const code=babel.transformFileSync(require.resolve(file),{configFile:false,babelrc:false,plugins:[[require.resolve('../node_modules/@babel/plugin-transform-react-jsx'),{runtime:'classic'}],require.resolve('../node_modules/@babel/plugin-transform-modules-commonjs')]}).code;
-  new Function('require','module','exports',code)(name=>{assert.ok(name in dependencies,name);return dependencies[name];},output,output.exports);
+  new Function('require','module','exports',code)(name=>{if(name==='../utils/webViewSecurity')return load('../utils/webViewSecurity.js',{});assert.ok(name in dependencies,name);return dependencies[name];},output,output.exports);
   return output.exports;
 }
 const {groupInviteToken}=load('../utils/groupInviteLinks.js',{});

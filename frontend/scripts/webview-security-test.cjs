@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict');
+const babel=require('../node_modules/@babel/core');
+const code=babel.transformFileSync(require.resolve('../utils/webViewSecurity.js'),{configFile:false,babelrc:false,plugins:[require.resolve('../node_modules/@babel/plugin-transform-modules-commonjs')]}).code;
+const out={};new Function('exports',code)(out);
+const props=out.mapWebViewSecurity,allow=props.onShouldStartLoadWithRequest;
+assert.equal(props.mixedContentMode,'never');assert.equal(props.allowFileAccess,false);
+for(const url of ['about:blank','https://localhost/','https://localhost/#pin'])assert.equal(allow({url}),true,url);
+for(const url of ['https://evil.example/','https://kakao.com/','http://localhost/','javascript:alert(1)','file:///private','https://localhost.evil.example/','data:text/html,evil'])assert.equal(allow({url}),false,url);
+assert.equal(allow({url:'https://dapi.kakao.com/sdk',isTopFrame:false}),true);
+assert.equal(allow({url:'https://kakao.com.evil.example/',isTopFrame:false}),false);
+assert.equal(allow({url:'http://dapi.kakao.com/',isTopFrame:false}),false);
+console.log('Map WebView security: local document pinning, HTTPS SDK frames, bridge origin and file/mixed-content restrictions passed');

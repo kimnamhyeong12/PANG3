@@ -17,7 +17,6 @@ Android/iOS 빌드 구성은 app.json, app.config.js, eas.json 및 ANDROID_BUILD
 - modules/kakao-navigation/: Android 차량 미리보기·안내 및 알림 생명주기
 - scripts/*-test.cjs: Node로 실행하는 기능 검증 스크립트
 
-음성 메모는 expo-speech-recognition으로 처리한다. 이전 Gemini 서버 음성 변환 API는 폐기했으며 사진 분석·AI 보고서 생성 엔진은 유지한다.
 
 예제 전용 router·animation·haptics·browser·status-bar 직접 의존성을 제거했다. react-native-safe-area-context는 실제 화면에서 사용하므로 직접 의존성으로 유지한다.
 

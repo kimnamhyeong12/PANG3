@@ -1,3 +1,4 @@
+import { mapWebViewSecurity } from '../utils/webViewSecurity';
 import { reportMarkerLayoutSource } from '../utils/mapMarkerLayout';
 import { workStatus } from '../constants/design';
 import { apiFetch as fetch } from '../utils/auth';
@@ -3797,7 +3798,7 @@ export default function KakaoMapWebView({
         styles.container
       }
     >
-      <WebView
+      <WebView {...mapWebViewSecurity}
         ref={webViewRef}
         style={styles.map}
         originWhitelist={[
@@ -3808,7 +3809,7 @@ export default function KakaoMapWebView({
         }
         javaScriptEnabled
         domStorageEnabled
-        mixedContentMode="always"
+        mixedContentMode="never"
         onMessage={
           handleWebViewMessage
         }

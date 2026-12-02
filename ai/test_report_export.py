@@ -16,10 +16,9 @@ from hwpx import HwpxDocument
 AI_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(AI_DIR))
 from hwpx_images import fix_hwpx_images  # noqa: E402
-ENABLE_AI_ANALYSIS = False
 source = ast.parse((AI_DIR / 'app.py').read_text(encoding='utf-8'))
 names = {'resolve_path', 'sanitize_image', 'normalize_section', 'parse_photo_comment',
-         'clean_markdown_for_hwp', 'create_fieldwork_report', 'safe_filename', 'run_pipeline'}
+         'create_fieldwork_report', 'safe_filename', 'run_pipeline'}
 functions = ast.Module(body=[node for node in source.body if isinstance(node, ast.FunctionDef) and node.name in names], type_ignores=[])
 exec(compile(functions, str(AI_DIR / 'app.py'), 'exec'), globals())
 

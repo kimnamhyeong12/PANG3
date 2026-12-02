@@ -29,7 +29,7 @@ public class LocalReportHtmlService {
         for (Object rawSection : list(payload.get("sections"))) {
             for (Object rawItem : list(map(rawSection).get("items"))) {
                 Map<String, Object> item = map(rawItem);
-                // Retain Gemini implementation, but do not include historical AI text in new exports.
+                // Strip legacy generated text from older stored report snapshots.
                 item.remove("aiRefinedContent");
                 for (Object rawPhoto : list(item.get("photos"))) {
                     Map<String, Object> photo = map(rawPhoto);

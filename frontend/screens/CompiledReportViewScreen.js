@@ -90,7 +90,7 @@ export default function CompiledReportViewScreen({ user, reportId, progressId, t
             source={reportSource}
             javaScriptEnabled
             domStorageEnabled
-            mixedContentMode="always"
+            mixedContentMode="never"
             onShouldStartLoadWithRequest={(request) => {
               if (request.isTopFrame === false || allowReportNavigation(request.url)) return true;
               if (/^https?:\/\//i.test(request.url)) Linking.openURL(request.url).catch(() => {});

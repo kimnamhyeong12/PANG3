@@ -27,8 +27,6 @@ public class AiReportService {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final ReportGenerationCoordinator coordinator;
 
-    @Value("${gemini.api-key:}")
-    private String geminiApiKey;
     @Value("${kakao.rest-api-key:}")
     private String kakaoRestApiKey;
 
@@ -185,16 +183,9 @@ public class AiReportService {
             result.put("error", "AI 엔진 응답 없음");
         }
 
-        Object ok = result.get("ok");
-        if (Boolean.TRUE.equals(ok)) {
-            progress.setAiRefinedContent((String) result.get("ai_refined_content"));
+        if (Boolean.TRUE.equals(result.get("ok"))) {
             progress.setReportFilePath((String) result.get("report_file"));
-        } else if (result.get("ai_refined_content") != null) {
-            progress.setAiRefinedContent((String) result.get("ai_refined_content"));
-        } else {
-            progress.setAiRefinedContent("AI 보고서 생성에 실패했습니다.");
         }
-
         return result;
     }
 
@@ -226,9 +217,6 @@ public class AiReportService {
                 processBuilder.environment().put("PYTHONUTF8", "1");
                 processBuilder.environment().put("PYTHONIOENCODING", "utf-8");
                 processBuilder.directory(ProjectPaths.projectRoot().toFile());
-                if (geminiApiKey != null && !geminiApiKey.isBlank()) {
-                    processBuilder.environment().put("GEMINI_API_KEY", geminiApiKey);
-                }
                 processBuilder.redirectErrorStream(true);
                 Process process = processBuilder.start();
                 var reader = java.util.concurrent.Executors.newSingleThreadExecutor(action -> {

@@ -25,12 +25,5 @@ source "$AI_DIR/venv/bin/activate"
 pip install --upgrade pip -q
 pip install -r "$AI_DIR/requirements.txt" -q
 
-echo "▶ 로컬 .env (SSM 미사용 시에만)"
-if [[ ! -f "$AI_DIR/.env" ]]; then
-  cp "$AI_DIR/.env.example" "$AI_DIR/.env"
-  echo "   ai/.env 생성됨 — SSM 쓰면 키 없이 load-gemini-key.sh 사용 가능"
-fi
-
 echo ""
 echo "✅ EC2 AI 환경 설치 완료"
-echo "   테스트: cd $PROJECT_ROOT && source infra/scripts/load-gemini-key.sh && ./ai/run.sh"

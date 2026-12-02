@@ -1,3 +1,4 @@
+import { mapWebViewSecurity } from '../utils/webViewSecurity';
 import { apiFetch as fetch } from '../utils/auth';
 import useLiveRevision from '../utils/useLiveRevision';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -324,7 +325,7 @@ export default function WorkStatusScreen({ user, group, assignments = [], onBack
           {!KAKAO_JAVASCRIPT_KEY ? (
             <View style={styles.mapState}><Text style={styles.errorText}>카카오 JavaScript 키가 설정되지 않았습니다.</Text></View>
           ) : (
-            <WebView
+            <WebView {...mapWebViewSecurity}
               ref={mapRef}
               key={group?.groupId}
               originWhitelist={['*']}
@@ -333,7 +334,7 @@ export default function WorkStatusScreen({ user, group, assignments = [], onBack
               onLayout={() => mapRef.current?.injectJavaScript('window.relayoutDashboardMap?.();true;')}
               javaScriptEnabled
               domStorageEnabled
-              mixedContentMode="always"
+              mixedContentMode="never"
               nestedScrollEnabled
               style={styles.map}
               onMessage={(event) => {

@@ -110,9 +110,8 @@ public class ProgressReportEditService {
         } else if (body.get("photoComments") != null && !(body.get("photoComments") instanceof Map<?, ?>)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "사진 설명 형식이 올바르지 않습니다.");
         }
-        // 기존 저장 경로와 같이: 만들어 둔 HWPX 는 다시 만들고, 본문이 바뀌면 AI 정리는 버린다.
+        // Regenerate the cached document after edits.
         progress.setReportFilePath(null);
-        if (commentChanged) progress.setAiRefinedContent(null);
         progressRepository.saveAndFlush(progress);
         compiledReports.sourceEdited(progressId, body);
         return toMap(progress, userId);

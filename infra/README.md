@@ -10,11 +10,9 @@
 | 파일 | 용도 |
 |------|------|
 | `scripts/01-create-s3-bucket.sh` | **2. S3** 버킷 생성 |
-| `scripts/02-create-ssm-gemini.sh` | **3. SSM** Gemini 키 저장 |
 | `scripts/03-setup-ec2-ai.sh` | **4. EC2** Python + venv 설치 |
 | `scripts/04-deploy-compose-with-ai.sh` | EC2에서 docker + AI 볼륨 기동 |
 | `scripts/run-ai-report.sh` | 보고서 1건 생성 (백엔드에서도 호출 가능) |
-| `scripts/load-gemini-key.sh` | SSM → `GEMINI_API_KEY` export |
 | `../docker-compose.ai.yml` | 백엔드에 `ai/` 폴더 마운트 |
 | `iam/*.json` | EC2 IAM 역할에 붙일 정책 **템플릿** |
 
@@ -29,7 +27,6 @@ cp infra/config.env.example infra/config.env
 chmod +x infra/scripts/*.sh
 
 ./infra/scripts/01-create-s3-bucket.sh
-./infra/scripts/02-create-ssm-gemini.sh   # 키는 터미널에만 입력
 ```
 
 ### IAM (콘솔에서 1회)
@@ -47,7 +44,6 @@ cd /home/ubuntu/PANG3
 git pull
 
 ./infra/scripts/03-setup-ec2-ai.sh
-source infra/scripts/load-gemini-key.sh
 ./infra/scripts/run-ai-report.sh ai/samples/garak_sample.json
 
 ./infra/scripts/04-deploy-compose-with-ai.sh
@@ -83,6 +79,5 @@ s3://{버킷}/reports/{locationId}_{날짜}.hwp
 ## 로컬 Docker 테스트 (선택)
 
 ```bash
-export GEMINI_API_KEY=...   # 또는 ai/.env
 docker compose -f docker-compose.yml -f docker-compose.ai.yml --profile ai-tools run --rm ai
 ```

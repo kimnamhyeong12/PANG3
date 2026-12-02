@@ -13,6 +13,7 @@ concurrency:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   verify:
@@ -39,6 +40,8 @@ jobs:
       - name: Backend tests
         working-directory: backend
         run: mvn -B test
+      - name: Verify runtime database security migration
+        run: python3 tools/design-verification/runtime-security-test.py
       - name: App regression tests
         working-directory: frontend
         run: |
@@ -110,8 +113,8 @@ jobs:
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: arn:aws:iam::077296715699:role/PinworkGitHubDeploy
+          role-session-name: pinwork-deploy
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Get EC2 Public IP
@@ -186,6 +189,7 @@ jobs:
             fi
             test "$(git rev-parse HEAD)" = "${{ github.sha }}"
             if [ "$DEPLOY_API" = "true" ]; then
+              python3 infra/scripts/harden-runtime.py
               pull_attempt=1
               until docker compose pull; do
                 if [ "$pull_attempt" -ge 3 ]; then

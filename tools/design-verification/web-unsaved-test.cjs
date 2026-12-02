@@ -12,7 +12,10 @@ const out = path.resolve('output/design-verification/web-unsaved');fs.mkdirSync(
    if(!file.startsWith(root+path.sep)){res.writeHead(403);return res.end();}
    if(!fs.existsSync(file)||fs.statSync(file).isDirectory())file=path.join(root,'index.html');
    const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.ttf':'font/ttf','.json':'application/json'}[path.extname(file)]||'application/octet-stream';
-   res.writeHead(200,{'Content-Type':mime});fs.createReadStream(file).pipe(res);
+   const headers={'Content-Type':mime};
+   const security=fs.readFileSync(path.resolve('infra/nginx/pinwork-security.conf'),'utf8');
+   for(const match of security.matchAll(/add_header ([\w-]+) "([^"]*)" always;/g))headers[match[1]]=match[2];
+   res.writeHead(200,headers);fs.createReadStream(file).pipe(res);
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const base=`http://127.0.0.1:${server.address().port}`;
@@ -38,20 +41,27 @@ const out = path.resolve('output/design-verification/web-unsaved');fs.mkdirSync(
   return route.fulfill({status:req.method()==='OPTIONS'?204:200,contentType:'application/json',body:req.method()==='OPTIONS'?'':JSON.stringify(data),headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,PATCH,OPTIONS'}});
  });
  await page.addInitScript(()=>localStorage.setItem('pang3.groupId','1'));
- const dialog=accept=>page.once('dialog',d=>accept?d.accept():d.dismiss());
+ const withDialog=async(accept,action)=>{
+  const shown=page.waitForEvent('dialog',{timeout:5000});
+  const acting=action();
+  const prompt=await shown;
+  assert.equal(prompt.type(),'confirm');
+  if(accept)await prompt.accept();else await prompt.dismiss();
+  await acting;
+ };
  await page.goto(base+'/visits/1/report');
  await page.getByLabel('본문').fill('Unsaved new body');
- dialog(false);await page.getByRole('link',{name:'← 지도로 돌아가기'}).click();
+ await withDialog(false,()=>page.getByRole('link',{name:'← 지도로 돌아가기'}).click());
  assert.equal(new URL(page.url()).pathname,'/visits/1/report');assert.equal(await page.getByLabel('본문').inputValue(),'Unsaved new body');
  // Successful save may navigate without a discard prompt.
  await page.getByRole('button',{name:'저장',exact:true}).click();await page.waitForURL('**/reports/11/edit');
  await page.getByLabel('본문',{exact:true}).fill('Unsaved edit');
- dialog(false);await page.getByRole('link',{name:'← 보고서 보관함'}).click();
+ await withDialog(false,()=>page.getByRole('link',{name:'← 보고서 보관함'}).click());
  assert.equal(new URL(page.url()).pathname,'/reports/11/edit');assert.equal(await page.getByLabel('본문',{exact:true}).inputValue(),'Unsaved edit');
- dialog(true);await page.getByRole('link',{name:'← 보고서 보관함'}).click();await page.waitForURL('**/reports');
+ await withDialog(true,()=>page.getByRole('link',{name:'← 보고서 보관함'}).click());await page.waitForURL('**/reports');
  await page.getByRole('link',{name:'보기 · 수정'}).click();await page.waitForURL('**/reports/11/edit');
  await page.getByLabel('본문',{exact:true}).fill('Back guard');
- dialog(false);await page.goBack();await page.waitForURL('**/reports/11/edit');assert.equal(new URL(page.url()).pathname,'/reports/11/edit');
+ await withDialog(false,()=>page.goBack());await page.waitForURL('**/reports/11/edit');assert.equal(new URL(page.url()).pathname,'/reports/11/edit');
  assert.equal(await page.getByLabel('본문',{exact:true}).inputValue(),'Back guard');
  await page.getByRole('button',{name:'저장',exact:true}).click();await page.getByText('저장했습니다. 앱 기록과 건별 HWPX에도 반영됩니다.').waitFor();
  await page.goBack();await page.waitForURL('**/reports');

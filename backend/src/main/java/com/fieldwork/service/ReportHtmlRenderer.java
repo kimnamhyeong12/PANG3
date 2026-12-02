@@ -229,10 +229,6 @@ public class ReportHtmlRenderer {
         String comment = Objects.toString(item.get("comment"), "").trim();
         html.append("<div class=\"rp-label\">본문</div><p class=\"rp-text\">")
                 .append(comment.isEmpty() ? "-" : multiline(comment)).append("</p>");
-        String ai = Objects.toString(item.get("aiRefinedContent"), "").trim();
-        if (!ai.isEmpty()) {
-            html.append("<div class=\"rp-label\">AI 정리</div><p class=\"rp-text rp-ai\">").append(multiline(ai)).append("</p>");
-        }
         html.append("</div></div></article>\n");
     }
 
@@ -460,7 +456,6 @@ public class ReportHtmlRenderer {
             .rp-locmap img{display:block;width:100%;height:auto;cursor:zoom-in}
             .rp-locmap figcaption{font-size:12px;color:#607195;padding:5px 8px;background:#FFFFFF;border-top:1px solid #DCE7F5;word-break:break-all}
             .rp-text{margin:2px 0 4px;word-break:break-all}
-            .rp-ai{background:#F4F8FF;border-radius:8px;padding:8px 10px}
             .rp-foot{text-align:center;color:#93A1BA;font-size:12px;margin-top:8px}
             @media (max-width:640px){.rp-detail{grid-template-columns:1fr}.rp-locmap img{height:200px;object-fit:cover}}
             @media (max-width:520px){.rp-head h1{font-size:20px}.rp-map{height:300px}.rp-photos{grid-template-columns:repeat(2,1fr)}}

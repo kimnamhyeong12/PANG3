@@ -51,7 +51,6 @@ class ReportDownloadPilotTest {
         registry.add("fieldwork.ai.output-dir", () -> temporary.resolve("reports").toString());
         registry.add("fieldwork.ai.script-path", () -> ProjectPaths.projectRoot().resolve("ai/app.py").toString());
         registry.add("fieldwork.ai.python-path", () -> System.getProperty("pang3.report.python", "python"));
-        registry.add("gemini.api-key", () -> "");
         registry.add("logging.level.org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration", () -> "ERROR");
     }
 

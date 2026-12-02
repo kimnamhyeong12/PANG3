@@ -1,3 +1,4 @@
+import { mapWebViewSecurity } from '../utils/webViewSecurity';
 import { getInteractiveMapHtml } from '../utils/reportLocationMap';
 import ProtectedImage from '../components/ProtectedImage';
 import { apiFetch as fetch } from '../utils/auth';
@@ -182,10 +183,6 @@ export default function FieldActionScreen({
     setFieldMemo,
   ] = useState('');
 
-  const [
-    aiRefinedContent,
-    setAiRefinedContent,
-  ] = useState('');
 
   const [
     reportDownloadUrl,
@@ -899,11 +896,6 @@ export default function FieldActionScreen({
       const savedReport =
         await res.json();
 
-      setAiRefinedContent(
-        savedReport
-          .aiRefinedContent ||
-          ''
-      );
 
       setReportDownloadUrl(
         savedReport
@@ -1003,7 +995,7 @@ export default function FieldActionScreen({
             pointerEvents="auto"
             style={styles.mapWrapper}
           >
-            {initialMapSource && <WebView
+            {initialMapSource && <WebView {...mapWebViewSecurity}
               ref={mapRef}
               originWhitelist={['*']}
               source={initialMapSource}

@@ -522,7 +522,6 @@ public class CompiledReportService {
         row.put("comment", overridden ? item.getOverrideComment() : ProjectService.memoOf(progress));
         row.put("commentOverridden", overridden);
         row.put("originalComment", ProjectService.memoOf(progress));
-        row.put("aiRefinedContent", progress.getAiRefinedContent());
         row.put("photos", photos(task.getTaskId(), progress.getFieldPhotos(), item.getOverridePhotoComments()));
         row.put("locationMapImage", fileUrl(task.getTaskId(), progress.getLocationMapImage()));
         return row;
