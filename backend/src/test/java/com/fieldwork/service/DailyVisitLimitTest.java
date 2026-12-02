@@ -186,7 +186,9 @@ class DailyVisitLimitTest {
     }
     @Test void legacyAssignmentsCountForTheirEffectiveOwner() {
         var creator=new User();creator.setLoginId(UUID.randomUUID().toString());creator.setName("Old creator");creator.setRole("USER");creator.setPassword("test");users.saveAndFlush(creator);
-        var task=new Task();task.setCreatedBy(creator);task.setGroup(group);task.setTaskStatus("pending");tasks.saveAndFlush(task);
+        var task=new Task();task.setCreatedBy(creator);task.setGroup(group);task.setTaskStatus("pending");
+        // This fixture represents today's legacy assignment, independent of the runner's timezone.
+        task.setWorkDate(TaskService.today());task.setScheduledDate(TaskService.today());tasks.saveAndFlush(task);
         var assignment=new LocationAssignment();assignment.setTask(task);assignment.setGroup(group);assignment.setAssignee(actor);assignment.setAssignedBy(creator);assignments.saveAndFlush(assignment);
         assertEquals(1,count());assertEquals(0,tasks.countPlannedForDay(creator.getUserId(),TaskService.today()));
     }
