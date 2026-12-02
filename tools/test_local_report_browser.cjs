@@ -3,7 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const http = require('node:http');
-const { chromium } = require('playwright');
+let chromium;
+try { ({chromium}=require('playwright')); }
+catch { ({chromium}=require('../tmp/design-browser-tests/node_modules/playwright-core')); }
 const root = path.resolve(__dirname, '..');
 const runtime = path.join(root, 'backend/src/main/resources/static/report-runtime');
 const output = path.join(root, 'backend/target/local-report-test');
@@ -20,6 +22,8 @@ const output = path.join(root, 'backend/target/local-report-test');
   let tileFetches = 0;
   const server = http.createServer(async (request, response) => {
     try {
+      const security=await fs.readFile(path.join(root,'infra/nginx/pinwork-security.conf'),'utf8');
+      for(const match of security.matchAll(/add_header ([\w-]+) "([^"]*)" always;/g))response.setHeader(match[1],match[2]);
       if (request.url === '/protocol.js') { response.setHeader('Content-Type', 'application/javascript'); return response.end(protocolSource); }
       if (request.url === '/reportMapPlan.js') { response.setHeader('Content-Type', 'application/javascript'); return response.end(planSource); }
       if (request.url.startsWith('/api/local-report-map/tiles/')) {

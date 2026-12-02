@@ -81,7 +81,7 @@ jobs:
           changed=true
           if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
             if git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BEFORE"; then
-              if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- backend ai docker-compose.yml docker-compose.ai.yml tools/build_report_runtime.py frontend/utils/reportMapPlan.js; then
+              if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- backend ai tools/build_report_runtime.py frontend/utils/reportMapPlan.js; then
                 changed=false
               fi
             fi

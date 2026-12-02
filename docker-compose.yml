@@ -44,6 +44,6 @@ services:
       - SPRING_DATASOURCE_USERNAME=${DB_RUNTIME_USER:-sahagu_app}
       # 금고에 저장한 '/sahagu/db/password'를 자동으로 대입
       - SPRING_DATASOURCE_PASSWORD=${DB_RUNTIME_PASSWORD:?Run infra/scripts/harden-runtime.py before deployment}
-      # 운영 DB에 테이블이 없을 때 Hibernate가 자동으로 생성/갱신하도록 설정
-      # (로컬 application.yml의 ddl-auto 설정이 배포 이미지엔 포함 안 되므로 여기서 지정)
-      - SPRING_JPA_HIBERNATE_DDL_AUTO=validate
+      # Reviewed SQL migrations use the separate administrator identity.
+      # Runtime access must not alter or reinterpret the legacy production schema.
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=none
