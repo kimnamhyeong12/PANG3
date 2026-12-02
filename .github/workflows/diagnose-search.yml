@@ -1,4 +1,5 @@
 name: Verify completed production security hardening
+# Recheck the final storage state after the online-prepared encrypted migration.
 on:
   push:
     branches: [codex/search-diagnostics]
