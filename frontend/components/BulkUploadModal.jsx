@@ -90,6 +90,16 @@ export default function BulkUploadModal({ visible, onClose, userId, groupId, onD
   const validRows = useMemo(() => convertedRows.filter(row => !excluded.includes(row.rowNumber) && !rowProblem(row)), [convertedRows, excluded]);
   const invalidRows = useMemo(() => convertedRows.filter(row => !excluded.includes(row.rowNumber) && rowProblem(row)), [convertedRows, excluded]);
   const excludedRows = useMemo(() => convertedRows.filter(row => excluded.includes(row.rowNumber)), [convertedRows, excluded]);
+  const selectedCount = convertedRows.length - excludedRows.length;
+  const allRowsSelected = convertedRows.length > 0 && excludedRows.length === 0;
+  const toggleRow = rowNumber => {
+    if (busy || uploadResult || uploadLock.current) return;
+    setExcluded(previous => previous.includes(rowNumber) ? previous.filter(number => number !== rowNumber) : [...previous, rowNumber]);
+  };
+  const toggleAllRows = () => {
+    if (busy || uploadResult || uploadLock.current) return;
+    setExcluded(previous => convertedRows.every(row => !previous.includes(row.rowNumber)) ? convertedRows.map(row => row.rowNumber) : []);
+  };
   const errorRows = useMemo(() => {
     const byNumber = new Map(convertedRows.filter(row => rowProblem(row)).map(row =>
       [row.rowNumber, { ...row, reason: rowProblem(row) }]));
@@ -311,7 +321,7 @@ export default function BulkUploadModal({ visible, onClose, userId, groupId, onD
   };
   const addressValue = settings.addressColumns.length ? settings.addressColumns.map(i => columnLabels[i]).join(' + ') : '도로명주소 선택 안 함';
   const title = { preview: '엑셀로 등록', settings: '파일 항목 연결', issues: '확인 필요한 방문지', edit: '정보 확인·수정', result: '등록 내역' }[screen];
-  const shownRows = screen === 'issues' ? invalidRows : convertedRows.filter(row => !excluded.includes(row.rowNumber));
+  const shownRows = screen === 'issues' ? invalidRows : convertedRows;
   const mapPoint = edit && usablePhotoCoordinates(Number(edit.lat), Number(edit.lng)) && edit.lat !== '' && edit.lng !== ''
     ? { lat: Number(edit.lat), lng: Number(edit.lng) } : initialLocation || { lat: 36.3, lng: 127.8 };
   return <Modal visible={visible} animationType="slide" onRequestClose={back}>
@@ -326,14 +336,24 @@ export default function BulkUploadModal({ visible, onClose, userId, groupId, onD
             <TouchableOpacity disabled={busy} onPress={pickFile} style={styles.textButton}><Text style={styles.link}>변경</Text></TouchableOpacity></View>
           <Text style={styles.headline}>방문지 {convertedRows.length}곳을 찾았어요</Text>
           <View style={styles.heading}>
-            <Text style={[styles.help, styles.flex]}>등록 가능 {validRows.length}곳 · 확인 필요 {invalidRows.length}곳{excludedRows.length ? ` · 제외 ${excludedRows.length}곳` : ''}</Text>
+            <Text style={[styles.help, styles.flex]}>선택 {selectedCount}곳 · 등록 가능 {validRows.length}곳 · 확인 필요 {invalidRows.length}곳</Text>
             <TouchableOpacity disabled={busy || !!uploadResult} style={styles.textButton} onPress={() => { setScreen('settings'); setOpenField(null); setLimit(PAGE_SIZE); }}>
               <Text style={styles.link}>파일 항목 연결 변경</Text>
             </TouchableOpacity>
           </View>
           {!!invalidRows.length && <TouchableOpacity style={styles.warning} disabled={busy || !!uploadResult} onPress={() => { setScreen('issues'); setLimit(PAGE_SIZE); }}>
             <Ionicons name="alert-circle-outline" size={21} color={colors.warningInk} /><View style={styles.flex}><Text style={styles.warningTitle}>{invalidRows.length}곳의 정보를 확인해 주세요</Text><Text style={styles.warningText}>수정하거나 이번 등록에서 제외할 수 있어요.</Text></View><Ionicons name="chevron-forward" size={18} color={colors.warningInk} /></TouchableOpacity>}
-          {shownRows.slice(0, limit).map(row => <View key={row.rowNumber} style={styles.visit}><Text style={styles.rowNumber}>{row.rowNumber}</Text><View style={styles.flex}><Text style={styles.visitName}>{displayRowName(row)}</Text><Text style={styles.address}>{row.roadAddress || `위도 ${row.lat || '없음'} · 경도 ${row.lng || '없음'}`}</Text></View>
+          <TouchableOpacity style={styles.selectionBar} accessibilityRole="checkbox" accessibilityLabel="방문지 전체 선택"
+            accessibilityState={{ checked: allRowsSelected ? true : selectedCount ? 'mixed' : false, disabled: busy || !!uploadResult }}
+            disabled={busy || !!uploadResult} onPress={toggleAllRows}>
+            <Ionicons name={allRowsSelected ? 'checkbox' : selectedCount ? 'remove-circle' : 'square-outline'} size={24} color={colors.primary} />
+            <Text style={styles.selectionTitle}>{allRowsSelected ? '전체 선택 해제' : '전체 선택'}</Text><Text style={styles.selectionCount}>{selectedCount} / {convertedRows.length}</Text>
+          </TouchableOpacity>
+          {shownRows.slice(0, limit).map(row => <View key={row.rowNumber} style={[styles.visit, excluded.includes(row.rowNumber) && styles.unselectedVisit]}>
+            <TouchableOpacity style={styles.rowCheck} accessibilityRole="checkbox" accessibilityLabel={`${row.rowNumber}행 ${displayRowName(row)} 선택`}
+              accessibilityState={{ checked: !excluded.includes(row.rowNumber), disabled: busy || !!uploadResult }} disabled={busy || !!uploadResult} onPress={() => toggleRow(row.rowNumber)}>
+              <Ionicons name={excluded.includes(row.rowNumber) ? 'square-outline' : 'checkbox'} size={25} color={excluded.includes(row.rowNumber) ? colors.textFaint : colors.primary} />
+            </TouchableOpacity><View style={styles.flex}><Text style={styles.sample}>원본 {row.rowNumber}행</Text><Text style={styles.visitName}>{displayRowName(row)}</Text><Text style={styles.address}>{row.roadAddress || `위도 ${row.lat || '없음'} · 경도 ${row.lng || '없음'}`}</Text></View>
             <TouchableOpacity disabled={busy || !!uploadResult} onPress={() => openEdit(row)} style={styles.textButton}><Text style={rowProblem(row) ? styles.warningInk : styles.link}>{rowProblem(row) ? '확인 필요' : '수정'}</Text></TouchableOpacity></View>)}
           {shownRows.length > limit && <TouchableOpacity style={styles.textButton} onPress={() => setLimit(limit + PAGE_SIZE)}><Text style={styles.link}>방문지 더 보기</Text></TouchableOpacity>}
         </>}
@@ -368,7 +388,7 @@ export default function BulkUploadModal({ visible, onClose, userId, groupId, onD
           {invalidRows.slice(0, limit).map(row => <View key={row.rowNumber} style={styles.issue}><View style={styles.heading}><Text style={styles.visitName}>{displayRowName(row)}</Text><Text style={styles.sample}>원본 {row.rowNumber}행</Text></View><Text style={styles.address}>{row.roadAddress || '(주소 없음)'}</Text><Text style={styles.warningInk}>{rowProblem(row)}</Text><View style={styles.actions}><SecondaryButton title="정보 확인·수정" onPress={() => openEdit(row)} /><TouchableOpacity style={styles.textButton} onPress={() => setExcluded(previous => [...previous, row.rowNumber])}><Text style={styles.link}>이번 등록에서 제외</Text></TouchableOpacity></View></View>)}
           {invalidRows.length > limit && <TouchableOpacity style={styles.textButton} onPress={() => setLimit(limit + PAGE_SIZE)}><Text style={styles.link}>더 보기</Text></TouchableOpacity>}
         </>}
-        {!!excludedRows.length && ['preview', 'issues'].includes(screen) && collapsible('excluded', `이번 등록에서 제외한 ${excludedRows.length}곳`, <>{excludedRows.slice(0, limit).map(row => <View key={row.rowNumber} style={styles.heading}><Text style={[styles.help, styles.flex]}>{displayRowName(row)}</Text><TouchableOpacity disabled={busy || !!uploadResult} style={styles.textButton} onPress={() => setExcluded(previous => previous.filter(number => number !== row.rowNumber))}><Text style={styles.link}>다시 포함</Text></TouchableOpacity></View>)}{excludedRows.length > limit && <TouchableOpacity style={styles.textButton} onPress={() => setLimit(limit + PAGE_SIZE)}><Text style={styles.link}>제외 항목 더 보기</Text></TouchableOpacity>}</>)}
+        {!!excludedRows.length && screen === 'issues' && collapsible('excluded', `이번 등록에서 제외한 ${excludedRows.length}곳`, <>{excludedRows.slice(0, limit).map(row => <View key={row.rowNumber} style={styles.heading}><Text style={[styles.help, styles.flex]}>{displayRowName(row)}</Text><TouchableOpacity disabled={busy || !!uploadResult} style={styles.textButton} onPress={() => setExcluded(previous => previous.filter(number => number !== row.rowNumber))}><Text style={styles.link}>다시 포함</Text></TouchableOpacity></View>)}{excludedRows.length > limit && <TouchableOpacity style={styles.textButton} onPress={() => setLimit(limit + PAGE_SIZE)}><Text style={styles.link}>제외 항목 더 보기</Text></TouchableOpacity>}</>)}
         {screen === 'edit' && edit && <>
           <Text style={styles.sample}>원본 파일 {edit.rowNumber}행</Text><View style={styles.source}><Text style={styles.help}>{edit.original.map((value, i) => `${columnLabels[i]}: ${String(value || '(빈 값)')}`).join('\n')}</Text></View>
           <Text style={styles.label}>방문지 이름</Text><TextInput style={styles.input} value={edit.name} onChangeText={name => setEdit(previous => ({ ...previous, name }))} placeholder="방문지명을 입력해 주세요" maxLength={255} />
@@ -435,6 +455,9 @@ const styles = StyleSheet.create({
   warning: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, backgroundColor: colors.warningSoft, borderRadius: radius.medium, marginVertical: 14 },
   warningTitle: { color: colors.warningInk, fontSize: 13, fontWeight: '700' }, warningText: { color: colors.warningInk, fontSize: 12, lineHeight: 19, marginTop: 4 }, warningInk: { color: colors.warningInk, fontSize: 12, lineHeight: 19, marginVertical: 5 },
   visit: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 13, borderBottomWidth: 1, borderColor: colors.line }, rowNumber: { color: colors.primary, fontSize: 12, minWidth: 22, paddingTop: 3 },
+  selectionBar: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.line },
+  selectionTitle: { flex: 1, color: colors.text, fontSize: 13, fontWeight: '700' }, selectionCount: { color: colors.primary, fontSize: 13, fontWeight: '800' },
+  rowCheck: { width: 44, minHeight: 48, alignItems: 'center', justifyContent: 'center' }, unselectedVisit: { backgroundColor: colors.surfaceMuted },
   visitName: { color: colors.text, fontSize: 14, lineHeight: 21, fontWeight: '700', flexShrink: 1 }, address: { color: colors.textSoft, fontSize: 12, lineHeight: 19, marginTop: 4 },
   textButton: { minHeight: 44, justifyContent: 'center', paddingVertical: 8 }, link: { color: colors.primary, fontWeight: '700', fontSize: 12 }, primaryText: { color: colors.primary },
   section: { paddingVertical: 14, borderBottomWidth: 1, borderColor: colors.line }, sectionHeading: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }, sectionTitle: { color: colors.text, fontSize: 15, fontWeight: '800', flexShrink: 1 },

@@ -155,7 +155,7 @@ class KakaoWalkingMapView(context: Context, appContext: AppContext) : ExpoView(c
           override fun onMapError(error: Exception) {
             if (mapView !== view) return
             Log.e("PANG3WalkingMap", "Walking map failed", error)
-            onError(mapOf("message" to "도보 지도를 시작하지 못했습니다. 앱 키와 네트워크를 확인해 주세요."))
+            reportMapError(error)
           }
         }, object : KakaoMapReadyCallback() {
           override fun getPosition(): LatLng = this@KakaoWalkingMapView.position ?: this@KakaoWalkingMapView.route.firstOrNull() ?: LatLng.from(37.5665, 126.978)
@@ -172,9 +172,23 @@ class KakaoWalkingMapView(context: Context, appContext: AppContext) : ExpoView(c
             onReady(mapOf("headingAvailable" to (rotationSensor != null)))
           }
         })
-      } catch (error: Exception) { onError(mapOf("message" to (error.message ?: "도보 지도 초기화 실패"))) }
+      } catch (error: Exception) {
+        Log.e("PANG3WalkingMap", "Walking map initialization failed", error)
+        reportMapError(error)
+      }
     }
     if (active) resumeMap()
+  }
+
+  private fun reportMapError(error: Exception) {
+    val code = (error as? MapAuthException)?.errorCode
+    val message = when (code) {
+      401, 403 -> "카카오 지도의 앱 인증 설정을 확인해야 합니다. ($code)"
+      -2, -3, -4, 499 -> "도보 지도에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요."
+      429 -> "지도 연결 요청이 많습니다. 잠시 후 다시 연결해 주세요."
+      else -> "도보 지도를 시작하지 못했습니다. 다시 연결해 주세요."
+    }
+    onError(mapOf("message" to message, "code" to (code?.toString() ?: "MAP_START_FAILED")))
   }
 
   fun setPosition(value: Map<String, Double>?) {

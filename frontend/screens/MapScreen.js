@@ -1673,10 +1673,13 @@ function NormalMapScreen({
         route={walkingNativePath} mapActive={isActive && !preview} headingFollow={walkHeadingFollow}
         recenterRequest={guideRecenterRequest} overviewRequest={walkOverviewRequest}
         onReady={event => { setWalkingMapReady(true); if (!event.nativeEvent?.headingAvailable) { setWalkHeadingFollow(false); showAlert('방향 센서', '이 기기에서는 북쪽 고정 지도를 사용합니다.'); } }}
-        onError={event => { setWalkingMapError(event.nativeEvent?.message || '도보 지도 오류'); showAlert('도보 지도', '네이티브 지도를 불러오지 못해 기본 지도로 안내합니다.'); }} />}
+        onError={event => { const message = event.nativeEvent?.message || '도보 지도를 시작하지 못했습니다.'; setWalkingMapError(message); showAlert('도보 지도 연결', `${message}\n기본 지도로 안내를 계속합니다.`); }} />}
       {walkingNative && !walkingMapReady && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator color={colors.primary} /><Text style={{ color: colors.textSoft, marginTop: 12 }}>도보 지도 준비 중</Text></View>}
       {walkingNative && !preview && <View onLayout={event => setGuideControlsHeight(event.nativeEvent.layout.height)} style={[styles.guideNearbyControls, { bottom: bottomOverlayHeight + 28 }]}>
         <TouchableOpacity accessibilityLabel="내 위치로 돌아가기" onPress={() => { setWalkHeadingFollow(true); setGuideRecenterRequest(value => value + 1); }} style={styles.guideNearbyButton}><Ionicons name="locate" size={24} color={colors.primary} /></TouchableOpacity>
+      </View>}
+      {!!walkingMapError && isGuiding && activeSegment?.mode === 'walk' && isWalkingMapAvailable() && !preview && <View style={[styles.guideNearbyControls, { bottom: bottomOverlayHeight + 28 }]}>
+        <TouchableOpacity accessibilityLabel="도보 지도 다시 연결" onPress={() => { setWalkingMapReady(false); setWalkingMapError(''); }} style={styles.guideNearbyButton}><Ionicons name="refresh" size={24} color={colors.primary} /></TouchableOpacity>
       </View>}
       {kakaoDestination && (
         <KakaoNavigationView

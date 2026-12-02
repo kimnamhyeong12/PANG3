@@ -1139,7 +1139,7 @@ const styles =
       borderWidth: 2,
 
       borderColor:
-        'white',
+        '#2563EB',
     },
 
     handleVisual: {
@@ -1153,7 +1153,12 @@ const styles =
         HANDLE_VISUAL_SIZE,
 
       borderColor:
-        'white',
+        '#2563EB',
+
+      shadowColor: '#0B1F44',
+      shadowOpacity: 0.65,
+      shadowRadius: 2,
+      shadowOffset: { width: 0, height: 1 },
 
       zIndex: 20,
     },
