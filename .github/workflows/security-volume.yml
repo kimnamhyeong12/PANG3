@@ -1,0 +1,163 @@
+name: Encrypt production root volume
+on:
+  push:
+    branches: [codex/search-diagnostics]
+    paths: [.github/workflows/security-volume.yml, infra/scripts/replace-encrypted-root.py]
+permissions:
+  contents: read
+concurrency:
+  group: production-main
+  cancel-in-progress: false
+jobs:
+  encrypt:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    env:
+      TARGET_INSTANCE: ${{ secrets.EC2_INSTANCE_ID }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+      - name: Check replacement support and permissions
+        id: preflight
+        run: python3 infra/scripts/replace-encrypted-root.py --preflight
+      - name: Find maintenance endpoints
+        if: steps.preflight.outputs.needed == 'true'
+        id: endpoints
+        run: |
+          set -eu
+          echo "server=$(aws ec2 describe-instances --instance-ids "$TARGET_INSTANCE" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)" >> "$GITHUB_OUTPUT"
+          echo "runner=$(curl --fail --silent https://checkip.amazonaws.com)" >> "$GITHUB_OUTPUT"
+      - name: Allow this maintenance runner only
+        if: steps.preflight.outputs.needed == 'true'
+        id: allow
+        run: aws ec2 authorize-security-group-ingress --group-id '${{ secrets.AWS_SG_ID }}' --protocol tcp --port 22 --cidr '${{ steps.endpoints.outputs.runner }}/32' >/dev/null
+      - name: Verify restored backup and limited runtime account
+        if: steps.preflight.outputs.needed == 'true'
+        id: rotate
+        uses: appleboy/ssh-action@2ead5e36573f08b82fbfce1504f1a4b05a647c6f
+        with:
+          host: ${{ steps.endpoints.outputs.server }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -eu
+            cd /home/ubuntu/PANG3
+            test -f ../deploy-backups/security-runtime-v1/restore-verified
+            test "$(stat -c %a .env)" = 600
+            python3 - <<'PY'
+            import subprocess
+            p=subprocess.run(['docker','exec','sahagu-api','python','-c',"import os; assert os.environ['SPRING_DATASOURCE_USERNAME']=='sahagu_app'"],capture_output=True)
+            if p.returncode:raise SystemExit('Verified limited runtime credentials are required before storage migration.')
+            PY
+            echo 'Live limited runtime account and restored backup verified.'
+      - name: Generate replacement database administrator credential
+        if: steps.rotate.outcome == 'success'
+        run: |
+          python3 - <<'PY'
+          import secrets,os
+          value=secrets.token_urlsafe(36)
+          print('::add-mask::'+value)
+          with open(os.environ['GITHUB_ENV'],'a') as out:out.write('DB_ADMIN_NEXT='+value+'\n')
+          PY
+      - name: Rotate administrator credential without changing application identity
+        if: steps.rotate.outcome == 'success'
+        uses: appleboy/ssh-action@2ead5e36573f08b82fbfce1504f1a4b05a647c6f
+        with:
+          host: ${{ steps.endpoints.outputs.server }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          envs: DB_ADMIN_NEXT
+          script: |
+            set -eu
+            cd /home/ubuntu/PANG3
+            python3 - <<'PY'
+            import os,re,subprocess,pathlib
+            os.umask(0o077)
+            password=os.environ['DB_ADMIN_NEXT']
+            assert re.fullmatch('[A-Za-z0-9_-]{48}',password)
+            p=subprocess.run(['docker','exec','-i','sahagu-db','psql','-X','-v','ON_ERROR_STOP=1','-U','sahagu_admin','-d','postgres','-q'],input="ALTER ROLE sahagu_admin PASSWORD '"+password+"';",capture_output=True,text=True)
+            if p.returncode:raise SystemExit('Administrator credential rotation failed; no values were logged.')
+            path=pathlib.Path('.env');source=path.read_text();source=re.sub(r'(?m)^DB_PASSWORD=.*$', 'DB_PASSWORD='+password,source)
+            temporary=pathlib.Path('.env.rotate-tmp');temporary.write_text(source);temporary.chmod(0o600);temporary.replace(path)
+            print('Database administrator credential rotated; runtime account unchanged.')
+            PY
+      - name: Synchronize protected administrator setting
+        if: steps.rotate.outcome == 'success'
+        run: |
+          python3 - <<'PY'
+          import os,json,tempfile,subprocess
+          payload={'Name':'/sahagu/db.password','Type':'SecureString','Value':os.environ['DB_ADMIN_NEXT'],'Overwrite':True}
+          descriptor,path=tempfile.mkstemp();os.fchmod(descriptor,0o600)
+          try:
+              with os.fdopen(descriptor,'w') as out:json.dump(payload,out)
+              p=subprocess.run(['aws','ssm','put-parameter','--cli-input-json','file://'+path],capture_output=True)
+              if p.returncode:raise SystemExit('Protected administrator setting synchronization failed; inspect permissions without logging values.')
+          finally:os.unlink(path)
+          print('Protected administrator setting synchronized without reading previous values.')
+          PY
+      - name: Pause application writers for consistent disk copy
+        if: steps.preflight.outputs.needed == 'true'
+        id: pause
+        uses: appleboy/ssh-action@2ead5e36573f08b82fbfce1504f1a4b05a647c6f
+        with:
+          host: ${{ steps.endpoints.outputs.server }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -eu
+            cd /home/ubuntu/PANG3
+            test -f ../deploy-backups/security-runtime-v1/restore-verified
+            curl --fail --silent --max-time 10 http://127.0.0.1:8080/api/auth/social/providers >/dev/null
+            docker compose stop backend db >/dev/null 2>&1
+            sync
+            echo 'Verified backup exists and application writers are paused.'
+      - name: Copy and replace the root with an encrypted volume
+        if: steps.pause.outcome == 'success'
+        id: replacement
+        env:
+          BACKUP_AND_WRITERS_VERIFIED: 'true'
+        run: python3 infra/scripts/replace-encrypted-root.py
+      - name: Wait for maintenance SSH readiness
+        if: always() && steps.allow.outcome == 'success'
+        env:
+          SERVER_IP: ${{ steps.endpoints.outputs.server }}
+        run: |
+          python3 - <<'PY'
+          import socket,time,os
+          for attempt in range(60):
+              try:
+                  with socket.create_connection((os.environ['SERVER_IP'],22),timeout=3) as connection:
+                      if connection.recv(256).startswith(b'SSH-'):break
+              except OSError:pass
+              time.sleep(5)
+          else:raise SystemExit('Maintenance SSH did not become ready; inspect instance status before further changes.')
+          PY
+      - name: Resume application and verify health
+        if: always() && steps.allow.outcome == 'success'
+        id: recovery
+        uses: appleboy/ssh-action@2ead5e36573f08b82fbfce1504f1a4b05a647c6f
+        with:
+          host: ${{ steps.endpoints.outputs.server }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          command_timeout: 10m
+          script: |
+            set -eu
+            cd /home/ubuntu/PANG3
+            docker compose up -d >/dev/null 2>&1
+            for attempt in $(seq 1 90); do
+              if curl --fail --silent --max-time 3 https://pinwork.co.kr/api/auth/social/providers >/dev/null; then
+                echo 'Application is healthy after encrypted-root maintenance.'
+                exit 0
+              fi
+              sleep 3
+            done
+            echo 'Application readiness failed after maintenance.'
+            exit 1
+      - name: Close maintenance SSH access
+        if: always() && steps.allow.outcome == 'success'
+        run: aws ec2 revoke-security-group-ingress --group-id '${{ secrets.AWS_SG_ID }}' --protocol tcp --port 22 --cidr '${{ steps.endpoints.outputs.runner }}/32' >/dev/null
