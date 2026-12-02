@@ -16,6 +16,13 @@ public class UserController {
     private final org.springframework.security.crypto.password.PasswordEncoder encoder;
     private final com.fieldwork.service.AuthSessionService sessions;
     @org.springframework.beans.factory.annotation.Autowired private com.fieldwork.service.SocialVerificationService socialVerification;
+    @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager entityManager;
+
+    private User lockedUser(Long userId) {
+        User user = userRepository.findProfileForUpdate(userId).orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+        if (entityManager != null) entityManager.refresh(user, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        return user;
+    }
 
     public UserController(UserRepository userRepository, org.springframework.security.crypto.password.PasswordEncoder encoder, com.fieldwork.service.AuthSessionService sessions) {
         this.userRepository = userRepository; this.encoder = encoder; this.sessions = sessions;
@@ -26,7 +33,7 @@ public class UserController {
     }
     private User verifiedUser(Long userId, String password, boolean lock) {
         CurrentUser.require(userId);
-        User user = (lock ? userRepository.findProfileForUpdate(userId) : userRepository.findById(userId)).orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+        User user = lock ? lockedUser(userId) : userRepository.findById(userId).orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
         if ("DELETED".equals(user.getRole()) || password == null ||
                 !(socialVerification != null && socialVerification.valid(userId, password) || user.isPasswordLoginEnabled() && encoder.matches(password, user.getPassword())))
             throw new IllegalArgumentException("현재 비밀번호를 확인해 주세요.");
@@ -44,7 +51,7 @@ public class UserController {
     @org.springframework.transaction.annotation.Transactional
     public Map<String, Object> setupLoginCredentials(@PathVariable Long userId, @RequestBody LoginCredentialsRequest body) {
         CurrentUser.require(userId);
-        User user = userRepository.findProfileForUpdate(userId).orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+        User user = lockedUser(userId);
         boolean setup = user.isLoginSetupRequired();
         String credential = body.credential();
         boolean socialVerified = socialVerification != null && socialVerification.valid(userId, credential);
@@ -104,9 +111,10 @@ public class UserController {
     public record WorkplaceRequest(String workplaceAddress, Double workplaceLat, Double workplaceLng) {}
 
     @PatchMapping("/{userId}/workplace")
+    @org.springframework.transaction.annotation.Transactional
     public Map<String, Object> updateWorkplace(@PathVariable Long userId, @RequestBody WorkplaceRequest body) {
         CurrentUser.require(userId);
-        User user = userRepository.findById(userId).orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+        User user = lockedUser(userId);
         if ("DELETED".equals(user.getRole())) throw new IllegalArgumentException("탈퇴한 계정입니다.");
         com.fieldwork.service.Workplace.validate(body.workplaceAddress(), body.workplaceLat(), body.workplaceLng());
         user.setWorkplaceAddress(body.workplaceAddress().trim()); user.setWorkplaceLat(body.workplaceLat()); user.setWorkplaceLng(body.workplaceLng());
@@ -115,12 +123,12 @@ public class UserController {
     }
 
     @PatchMapping("/{userId}/work-region")
+    @org.springframework.transaction.annotation.Transactional
     public Map<String, Object> updateWorkRegion(
             @PathVariable Long userId,
             @RequestBody Map<String, String> body) {
         CurrentUser.require(userId);
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
+        User user = lockedUser(userId);
         if ("DELETED".equals(user.getRole())) {
             throw new IllegalArgumentException("탈퇴한 계정입니다.");
         }
@@ -130,6 +138,7 @@ public class UserController {
             throw new RuntimeException("근무지역을 선택해주세요.");
         }
 
+        com.fieldwork.service.WorkRegion.validateOptional(workSido, body.get("workSigungu"));
         user.setWorkSido(workSido.trim());
         user.setWorkSigungu(body.get("workSigungu"));
         userRepository.save(user);

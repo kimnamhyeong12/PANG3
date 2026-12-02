@@ -3,6 +3,7 @@ package com.fieldwork.entity;
 import jakarta.persistence.*;
 
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "users")
 public class User {
 

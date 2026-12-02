@@ -115,6 +115,7 @@ public class TaskProgressContractTest {
                 : "A record with no status must not overwrite the task status";
         params.put("userId","7"); params.remove("progressId"); params.remove("expectedRevision");
         params.put("requestKey","contract-new-visit");
+        params.put("expectedLatestProgressId","12");
         params.put("fieldMemo","new visit"); params.put("progressStatus","working");
         params.put("photoSlots","[{\"type\":\"before\",\"action\":\"delete\"},{\"type\":\"during\",\"action\":\"delete\"},{\"type\":\"after\",\"action\":\"delete\"}]");
         task.setTaskStatus("pending");

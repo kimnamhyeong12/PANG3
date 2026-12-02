@@ -15,7 +15,10 @@ RUN pip install --no-cache-dir --upgrade pip==26.3 setuptools==84.2.1 \
     && pip install --no-cache-dir -r requirements.txt
 
 COPY app.py .
+COPY hwpx_images.py .
 COPY samples/ ./samples/
+COPY templates/ ./templates/
+COPY test2.jpeg .
 
 RUN mkdir -p /app/output /app/uploads
 

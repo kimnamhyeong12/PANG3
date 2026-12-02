@@ -20,6 +20,7 @@ import { addressAt, koreaDay, validCoordinates } from '../lib/mapRegistration.js
 import { applyVisitRecommendation, recommendationPayload, routeContext } from '../lib/visitRecommendations.js';
 import { coordinateInput } from '../../../frontend/utils/coordinateInput.js';
 import { assignmentKey, splitWorkPlan } from '../../../frontend/utils/workPlan.js';
+import { visitDistance } from '../../../frontend/utils/visitOrder.js';
 const METHODS = [['pick', '지도 선택', 'map-outline'], ['public', '공공시설물', 'business-outline'], ['project', '프로젝트', 'folder-outline'], ['excel', '엑셀 등록', 'grid-outline'], ['photo', '사진 등록', 'image-outline'], ['workplace', '근무지', 'home-outline']];
 export default function MapPage() {
   const { groupId } = useGroup(); const { user } = useAuth();
@@ -85,7 +86,9 @@ function MapWorkspace() {
   const routeEnabled = Boolean(context.origin);
   // Recompute on a material position change without requesting on every GPS jitter.
   const basisKey = JSON.stringify([context.source, context.origin && Math.round(context.origin.lat * 1000), context.origin && Math.round(context.origin.lng * 1000), context.home]);
-  const orderKey = JSON.stringify([membership, mode, basisKey]);
+  const orderKey = JSON.stringify([membership, mode, context.home, groupId, user.userId, day]);
+  const optimizationCache = useRef(new Map()), optimizationFlight = useRef(null);
+  const currentPlanKey = useRef(planKey); currentPlanKey.current = planKey;
   const visits = useMemo(() => applyVisitRecommendation(plan.map, routeEnabled && optimized?.key === orderKey ? optimized.locations : []), [plan.map, routeEnabled, optimized, orderKey]);
   const target = selected === 'workplace' ? workplace : visits.find(t => t.taskId === selected);
   const previewOrigin = useRef(context.origin);
@@ -136,11 +139,48 @@ function MapWorkspace() {
   }, [registration, pickCenter?.lat, pickCenter?.lng]);
   function editCoordinate(key, value) { const text = { ...coordinateText, [key]: value }; setCoordinateText(text); const p = coordinateInput(text.lat, text.lng); if (p) { setPickCenter(p); setCoordinateTarget({ ...p, token: Date.now() }); } }
   useEffect(() => {
-    const seq = ++routeSeq.current; setOptimized(null); setOptimizing(false);
-    if (!routeEnabled || !plan.map.some(t => t.status !== 'complete' && validCoordinates(t))) return;
-    const timer = setTimeout(async () => { setOptimizing(true); try { const payload = recommendationPayload(plan.map, user.userId, context.origin, mode, groupId, context.home); const data = await api.post('/api/routes/order', payload); if (live.current && seq === routeSeq.current) { setOptimized({ key: orderKey, locations: data.optimizedLocations || [] }); if (data.notice) setError(data.notice); } } catch (e) { if (live.current && seq === routeSeq.current) setError(e.message); } finally { if (live.current && seq === routeSeq.current) setOptimizing(false); } }, 300);
-    return () => { clearTimeout(timer); routeSeq.current++; };
+    routeSeq.current++; optimizationFlight.current?.abort(); optimizationFlight.current = null;
+    setOptimized(null); setOptimizing(false);
+    return () => { optimizationFlight.current?.abort(); routeSeq.current++; };
   }, [orderKey]);
+  async function optimizeVisits() {
+    if (optimizationFlight.current || !routeEnabled || plan.map.filter(t => t.status !== 'complete' && validCoordinates(t)).length < 2) return;
+    const controller = new AbortController(), seq = ++routeSeq.current;
+    const origin = { ...context.origin };
+    optimizationFlight.current = controller; setOptimizing(true); setError('');
+    try {
+      const cached = optimizationCache.current.get(orderKey);
+      const reuse = cached && visitDistance(cached.origin, origin) <= 100;
+      const data = reuse ? cached.data : await api.post('/api/routes/order',
+        recommendationPayload(plan.map, user.userId, origin, mode, groupId, context.home), undefined,
+        { signal: controller.signal, timeoutMs: 35000 });
+      if (!live.current || seq !== routeSeq.current || controller.signal.aborted) return;
+      const expected = plan.map.filter(t => t.status !== 'complete' && validCoordinates(t)).map(t => String(t.taskId));
+      const ids = (data?.optimizedLocations || []).map(t => String(t.id ?? t.taskId));
+      if (ids.length !== expected.length || new Set(ids).size !== ids.length || expected.some(id => !ids.includes(id)))
+        throw Error('최적화 결과를 확인하지 못했습니다. 다시 시도해 주세요.');
+      if (!reuse) optimizationCache.current.set(orderKey, { origin, data });
+      if (optimizationCache.current.size > 20) optimizationCache.current.delete(optimizationCache.current.keys().next().value);
+      setOptimized({ key: orderKey, locations: data.optimizedLocations });
+      if (data.notice) setError(data.notice);
+    } catch (e) { if (live.current && seq === routeSeq.current && !controller.signal.aborted) setError(e.message); }
+    finally { if (optimizationFlight.current === controller) { optimizationFlight.current = null; if (live.current) setOptimizing(false); } }
+  }
+  async function addPendingVisits() {
+    if (actionLock.current || !pendingSelected.length) return;
+    actionLock.current = true; setSending(true); setError('');
+    const scope = planKey;
+    try {
+      const saved = await api.post('/api/locations/schedule', { taskIds: pendingSelected });
+      if (!live.current || currentPlanKey.current !== scope) return;
+      const next = { ...choices };
+      saved.forEach(t => { next[assignmentKey(t)] = day; });
+      localStorage.setItem(planKey, JSON.stringify(next)); setChoices(next);
+      setTasks(old => old.map(t => saved.find(row => row.taskId === t.taskId) || t));
+      setPendingSelected([]); setPendingOpen(false); focus(saved);
+    } catch (e) { if (live.current && currentPlanKey.current === scope) setError(e.message); }
+    finally { actionLock.current = false; if (live.current) setSending(false); }
+  }
   useEffect(() => { if (!routeEnabled) { setPreview(null); setHandoff(null); } }, [routeEnabled]);
   async function sendGuidance() {
     if (!routeEnabled || !target || actionLock.current) return;
@@ -181,7 +221,7 @@ function MapWorkspace() {
           <button className="app-map-search input" aria-label="주소 또는 장소 검색" onClick={() => { reset(); setRegistration(null); setSearchOpen(true); }}><span>{resultQuery && results.length ? resultQuery : '주소 또는 장소 검색'}</span><AppIcon name="search" /></button>
           <div className="registration-methods">{METHODS.map(([key, label, icon]) => <button className="btn-secondary" key={key} onClick={() => openRegistration(key)}><span className="registration-icon"><AppIcon name={icon} /></span><span>{label}</span></button>)}</div>
         </section>
-        <section className="panel app-map-visit-panel"><div className="panel-header"><h2 className="panel-title">내 방문지 목록</h2><span className="panel-count">{visits.length}곳</span></div><div className="app-map-visit-list" tabIndex={0} aria-label="내 방문지 목록">{visits.map(t => <div className="app-map-visit" key={t.taskId}><button onClick={() => { reset(); setRegistration(null); setSelected(t.taskId); }}><span className={`app-visit-number ${t.status}`}>{t.markerNumber || <AppIcon name={t.status === 'complete' ? 'checkmark' : 'location-outline'} />}</span><span><strong>{t.detailAddress || t.roadAddress || '이름 없음'}</strong><small>{t.workDate ? `업무일 ${String(t.workDate).slice(5, 10).replace('-', '.')}` : ''}{(t.taskCategory || t.task) ? ` · ${t.taskCategory || t.task}` : ''}</small></span></button>{t.status === STATUS.PENDING && <button className="text-button" aria-label={`${t.detailAddress || '방문지'} 삭제`} onClick={() => setRemove(t)}>삭제</button>}</div>)}{loading && <p role="status" className="table-empty">불러오는 중…</p>}{!loading && !visits.length && <p className="table-empty">등록된 방문지가 없습니다.</p>}</div></section>
+        <section className="panel app-map-visit-panel"><div className="panel-header"><h2 className="panel-title">내 방문지 목록</h2><span className="panel-count">{visits.length}곳</span><button className="btn-secondary" disabled={optimizing || !routeEnabled || plan.map.filter(t => t.status !== 'complete').length < 2} onClick={optimizeVisits}>{optimizing ? '최적화 중…' : '경로최적화'}</button></div><div className="app-map-visit-list" tabIndex={0} aria-label="내 방문지 목록">{visits.map(t => <div className="app-map-visit" key={t.taskId}><button onClick={() => { reset(); setRegistration(null); setSelected(t.taskId); }}><span className={`app-visit-number ${t.status}`}>{t.markerNumber || <AppIcon name={t.status === 'complete' ? 'checkmark' : 'location-outline'} />}</span><span><strong>{t.detailAddress || t.roadAddress || '이름 없음'}</strong><small>{t.workDate ? `업무일 ${String(t.workDate).slice(5, 10).replace('-', '.')}` : ''}{(t.taskCategory || t.task) ? ` · ${t.taskCategory || t.task}` : ''}</small></span></button>{t.status === STATUS.PENDING && <button className="text-button" aria-label={`${t.detailAddress || '방문지'} 삭제`} onClick={() => setRemove(t)}>삭제</button>}</div>)}{loading && <p role="status" className="table-empty">불러오는 중…</p>}{!loading && !visits.length && <p className="table-empty">등록된 방문지가 없습니다.</p>}</div></section>
       </aside>
     <MapCanvas initialView={{ center: position || workplace, level: 5, boundaries, ready: !loading && Boolean(position || workplace || visits.length || boundaries) }} tasks={mapTasks} busStops={[]} aeds={[]} boundaries={registration === 'public' ? boundaries : null} layers={{ tasks: true, boundary: registration === 'public' }} selectedTaskId={registration === 'public' ? publicMap.chosen.at(-1) : selected} onSelectTask={id => { if (registration === 'public') { if (id != null) setPublicPick({ id, token: Date.now() + Math.random() }); } else if (results.length) { const p = resultPins.find(p => p.taskId === id); if (p) { setSelected(id); focus([p]); } } else setSelected(id); }} searchResult={registration === 'pick' ? null : point || searchResult} dataReady={!loading} showTaskInfo={false} currentPosition={position} locateToken={locateToken} focusRequest={focusRequest} centerRequest={coordinateTarget} previewPath={visiblePreview?.path} onMarkerDrag={!registration && !results.length && !projectPlaces.length ? moveVisit : undefined} showZoomControls={false} onCenterChange={registration === 'pick' ? setPickCenter : undefined}>
       {({ zoom }) => <div className="app-map-tools" role="toolbar" aria-label="지도 도구">
@@ -191,7 +231,7 @@ function MapWorkspace() {
       </div>}
       {registration === 'public' && <PublicFacilities user={user} group={currentGroup} personal={personal} boundaries={boundaries} onClose={() => { setRegistration(null); setParams({}); }} onApplication={() => setApplication(true)} onMapItems={handlePublicItems} onSaved={onSaved} selectedId={publicPick} />}
       {registration === 'pick' && <><div className="app-selection-hint">지도를 움직여 위치를 선택하세요</div><MapCenterPin /><section className="app-map-sheet app-selection-sheet"><strong>{pickAddress || '주소 확인 중…'}</strong><div className="visit-registration-options">{[['lat', '위도'], ['lng', '경도']].map(([key, label]) => <label key={key}>{label}<input className="input" aria-label={`${label} 직접 입력`} inputMode="decimal" value={coordinateText[key]} onFocus={() => setCoordinateFocus(true)} onBlur={() => setCoordinateFocus(false)} onChange={e => editCoordinate(key, e.target.value)} /></label>)}</div><div className="action-row"><button className="btn-secondary" disabled={picking} onClick={() => setRegistration(null)}>취소</button><button className="btn-primary" disabled={!pickCenter || picking || !coordinateInput(coordinateText.lat, coordinateText.lng)} onClick={async () => { setPicking(true); try { const address = await addressAt(pickCenter); if (live.current) { setPoint({ ...pickCenter, address, label: address || '지도 선택 위치' }); setRegistration('manual'); } } catch (e) { setError(e.message); } finally { if (live.current) setPicking(false); } }}>{picking ? '확인 중…' : '이 위치 선택'}</button></div></section></>}
-      {pendingOpen && <section className="app-map-sheet"><div className="app-sheet-heading"><strong>미처리 업무 {plan.pending.length}건</strong><button className="icon-button" aria-label="미처리 업무 닫기" onClick={() => setPendingOpen(false)}><AppIcon name="close" /></button></div><button className="text-button" onClick={() => setPendingSelected(pendingSelected.length === plan.pending.length ? [] : plan.pending.map(t => t.taskId))}>{pendingSelected.length}건 선택 · {pendingSelected.length === plan.pending.length && plan.pending.length ? '전체 해제' : '전체 선택'}</button><div className="app-sheet-scroll">{plan.pending.map(t => <label className="check-row" key={t.taskId}><input type="checkbox" checked={pendingSelected.includes(t.taskId)} onChange={() => setPendingSelected(old => old.includes(t.taskId) ? old.filter(id => id !== t.taskId) : [...old, t.taskId])} /><span>{t.detailAddress || t.roadAddress}<small>{t.adminDong}</small></span></label>)}{!plan.pending.length && <p className="field-hint">미처리 업무가 없습니다.</p>}</div><button className="btn-primary" disabled={!pendingSelected.length} onClick={() => { const next = { ...choices }; const rows = plan.pending.filter(t => pendingSelected.includes(t.taskId)); rows.forEach(t => { next[assignmentKey(t)] = day; }); localStorage.setItem(planKey, JSON.stringify(next)); setChoices(next); setPendingSelected([]); setPendingOpen(false); focus(rows); }}>{pendingSelected.length}건 지도에 표시</button></section>}
+      {pendingOpen && <section className="app-map-sheet"><div className="app-sheet-heading"><strong>미처리 업무 {plan.pending.length}건</strong><button className="icon-button" aria-label="미처리 업무 닫기" onClick={() => setPendingOpen(false)}><AppIcon name="close" /></button></div><button className="text-button" onClick={() => setPendingSelected(pendingSelected.length === plan.pending.length ? [] : plan.pending.map(t => t.taskId))}>{pendingSelected.length}건 선택 · {pendingSelected.length === plan.pending.length && plan.pending.length ? '전체 해제' : '전체 선택'}</button><div className="app-sheet-scroll">{plan.pending.map(t => <label className="check-row" key={t.taskId}><input type="checkbox" checked={pendingSelected.includes(t.taskId)} onChange={() => setPendingSelected(old => old.includes(t.taskId) ? old.filter(id => id !== t.taskId) : [...old, t.taskId])} /><span>{t.detailAddress || t.roadAddress}<small>{t.adminDong}</small></span></label>)}{!plan.pending.length && <p className="field-hint">미처리 업무가 없습니다.</p>}</div><button className="btn-primary" disabled={sending || !pendingSelected.length} onClick={addPendingVisits}>{pendingSelected.length}건 지도에 표시</button></section>}
       {!!results.length && <section className="app-map-sheet"><div className="app-sheet-heading"><strong>검색 결과 {results.length}건</strong><button className="icon-button" aria-label="검색 결과 닫기" onClick={() => { setResults([]); setResultQuery(''); setSelected(null); }}><AppIcon name="close" /></button></div><div className="app-sheet-scroll">{results.map((p, i) => <div className="app-search-result" key={p.id || i}><button onClick={() => { setSelected(resultPins[i].taskId); focus([p]); }}><strong>{p.label}</strong><small>{p.address}</small>{p.distanceValue != null && <small>{formatDistance(p.distanceValue)}</small>}</button><button className="btn-secondary" onClick={() => { const found = p; reset(); setPoint(found); setRegistration('manual'); }}>{mine.some(t => t.status !== 'complete' && Math.abs(t.lat - p.lat) + Math.abs(t.lng - p.lng) < .00002) ? '새 업무' : '추가'}</button></div>)}</div></section>}
       {target && routeEnabled && !registration && !results.length && <section className="app-map-sheet app-destination-card"><div className="app-sheet-heading"><strong>{target.detailAddress || target.roadAddress}</strong><button className="icon-button" aria-label="방문지 선택 닫기" onClick={() => setSelected(null)}><AppIcon name="close" /></button></div>{target.roadAddress && <p className="field-hint">{target.roadAddress}</p>}
         <div className="app-preview-summary" role="region" aria-label="경로 미리보기">

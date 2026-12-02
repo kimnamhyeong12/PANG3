@@ -18,6 +18,8 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     @Query(value = """
             select count(*) from task t
             where coalesce(t.scheduled_date, t.work_date) = :day
+              and (t.group_id is null or exists
+                (select 1 from group_members m where m.group_id = t.group_id and m.user_id = :userId))
               and coalesce(t.current_assignee_user_id,
                 (select a.assignee_id from task_assignments a join work_groups g on g.group_id = a.group_id
                  where a.task_id = t.task_id order by g.is_personal asc, a.assigned_at desc, a.assignment_id desc

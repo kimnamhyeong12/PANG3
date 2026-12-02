@@ -33,6 +33,34 @@ class DailyVisitLimitTest {
     @Autowired UserRepository users;
     @Autowired WorkGroupRepository groups;
     @Autowired GroupMemberRepository members;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
+    @Autowired TaskProgressRepository progressRows;
+
+    @Test void competingFirstSavesConflictButExplicitNewVisitPreservesHistory() {
+        long taskId = create("first-save");
+        var progress = new TaskProgressService(progressRows, service, null, null, transactionManager);
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        Map<String,Object> body = new HashMap<>(Map.of("taskId", taskId, "userId", actor.getUserId(),
+                "requestKey", "first", "progressStatus", "working", "latitude", 35.1, "longitude", 129d));
+        Map<String,Object> first = tx.execute(status -> {
+            try { return progress.saveFromJson(body); } catch (Exception e) { throw new RuntimeException(e); }
+        });
+        body.put("requestKey", "competing-first");
+        var conflict = assertThrows(org.springframework.web.server.ResponseStatusException.class, () ->
+                tx.execute(status -> {
+                    try { return progress.saveFromJson(body); }
+                    catch (org.springframework.web.server.ResponseStatusException e) { throw e; }
+                    catch (Exception e) { throw new RuntimeException(e); }
+                }));
+        assertEquals(409, conflict.getStatusCode().value());
+        service.updateStatus(taskId, "pending");
+        body.put("requestKey", "explicit-next-visit"); body.put("expectedLatestProgressId", first.get("progressId"));
+        Map<String,Object> second = tx.execute(status -> {
+            try { return progress.saveFromJson(body); } catch (Exception e) { throw new RuntimeException(e); }
+        });
+        assertNotEquals(first.get("progressId"), second.get("progressId"));
+        assertTrue(progressRows.findById(((Number)first.get("progressId")).longValue()).isPresent());
+    }
     static final Path uploads = Path.of("target", "daily-limit-"+UUID.randomUUID()).toAbsolutePath();
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) { registry.add("fieldwork.upload.base-dir", uploads::toString); }
     User actor; WorkGroup group;
@@ -44,6 +72,34 @@ class DailyVisitLimitTest {
     Map<String,Object> body(String key) { return new HashMap<>(Map.of("userId",actor.getUserId(),"groupId",group.getGroupId(),"requestKey",key,"detailAddress","Synthetic visit","lat",35.1,"lng",129.0)); }
     long create(String key) { return ((Number)service.createFromFrontendBody(body(key)).get("taskId")).longValue(); }
     long count() { return tasks.countPlannedForDay(actor.getUserId(),TaskService.today()); }
+
+    @Test void departedGroupDoesNotConsumePersonalDailyCapacity() {
+        seed(10);
+        members.deleteAll(members.findByGroupOrderByJoinedAtAsc(group));
+        assertEquals(0, count());
+        assertTrue(service.getForFrontend(actor.getUserId(), null).isEmpty());
+    }
+
+    @Test void rejectsNonFiniteCoordinatesAndUnknownStates() {
+        for (double latitude : new double[]{999, Double.NaN, Double.POSITIVE_INFINITY}) {
+            var input = body(UUID.randomUUID().toString()); input.put("lat", latitude);
+            assertThrows(IllegalArgumentException.class, () -> service.createFromFrontendBody(input));
+        }
+        assertEquals(0, count());
+        long id = create("valid");
+        assertThrows(IllegalArgumentException.class, () -> service.updateStatus(id, "unknown-state"));
+        assertEquals("pending", tasks.findById(id).orElseThrow().getTaskStatus());
+    }
+
+    @Test void scheduledSummaryReadsDetachedTasksAndSendsCorrectCount() {
+        seed(3);
+        HolidayService holiday = org.mockito.Mockito.mock(HolidayService.class);
+        org.mockito.Mockito.when(holiday.isBusinessDay(org.mockito.ArgumentMatchers.any())).thenReturn(true);
+        new NotificationScheduler(assignments, notifications, holiday).sendMorningSummaries();
+        org.mockito.Mockito.verify(notifications).sendToUser(org.mockito.ArgumentMatchers.eq(actor.getUserId()),
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.argThat(data -> Integer.valueOf(3).equals(data.get("todayCount"))));
+    }
     void seed(int n) {for(int i=0;i<n;i++)create("seed-"+i);}
     com.fieldwork.dto.BulkLocationRequest batch(int n, String key) {
         var rows=new ArrayList<com.fieldwork.dto.BulkLocationRequest.Row>();

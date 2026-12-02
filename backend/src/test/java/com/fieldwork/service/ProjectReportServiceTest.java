@@ -348,8 +348,9 @@ class ProjectReportServiceTest {
     @Test void creationDateRemainsAvailableForOldFinalSnapshotsWithoutRewritingThem() {
         Long id = newReport("adminDong");
         var entity = em.find(com.fieldwork.entity.CompiledReport.class, id);
-        entity.setCreatedAt(LocalDateTime.of(2026, 10, 15, 9, 0));
-        em.flush();
+        jdbc.update("update compiled_reports set created_at = ? where report_id = ?",
+                LocalDateTime.of(2026, 10, 15, 9, 0), id);
+        em.refresh(entity);
         @SuppressWarnings("unchecked") var draft = (Map<String, Object>) reports.getJson(id, member.getUserId()).get("report");
         assertEquals("2026-10-15T09:00:00", draft.get("createdAt"));
         reports.finalizeReport(id, leader.getUserId());
@@ -487,5 +488,56 @@ class ProjectReportServiceTest {
         reports.sourceEdited(p.getProgressId(),Map.of("photoComments",Map.of("0","새 원본")));
         var photos=list(list(list(reports.getJson(report,leader.getUserId()).get("sections")).get(0).get("items")).get(0).get("photos"));
         assertEquals("새 원본",photos.get(0).get("comment"));assertEquals("기존 두 번째",photos.get(1).get("comment"));
+    }
+
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
+
+    @Test @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void staleDraftEditorCannotUndoConcurrentFinalization() {
+        Long report = newReport("adminDong");
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        var failure = assertThrows(ResponseStatusException.class, () -> tx.execute(status -> {
+            em.find(com.fieldwork.entity.CompiledReport.class, report);
+            java.util.concurrent.CompletableFuture.runAsync(() -> reports.finalizeReport(report, leader.getUserId()))
+                    .orTimeout(10, java.util.concurrent.TimeUnit.SECONDS).join();
+            return reports.update(report, leader.getUserId(), Map.of("title", "오래된 화면의 제목"));
+        }));
+        assertEquals(409, failure.getStatusCode().value());
+        var saved = (Map<?, ?>) reports.getJson(report, leader.getUserId()).get("report");
+        assertEquals("FINAL", saved.get("status"));
+        assertEquals("상반기 결과보고", saved.get("title"));
+    }
+
+    @Test @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void staleWorkplaceSaveKeepsConcurrentPasswordChange() {
+        var controller = new com.fieldwork.controller.UserController(users, null, null);
+        org.springframework.test.util.ReflectionTestUtils.setField(controller, "entityManager", em);
+        Long uid = member.getUserId();
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(uid, null, List.of()));
+        try {
+            tx.executeWithoutResult(status -> {
+                em.find(User.class, uid);
+                java.util.concurrent.CompletableFuture.runAsync(() -> tx.executeWithoutResult(other -> {
+                    User latest = users.findProfileForUpdate(uid).orElseThrow();
+                    latest.setPassword("new-synthetic-hash"); users.saveAndFlush(latest);
+                })).orTimeout(10, java.util.concurrent.TimeUnit.SECONDS).join();
+                controller.updateWorkplace(uid, new com.fieldwork.controller.UserController.WorkplaceRequest("합성 근무지", 35.1, 129d));
+            });
+            assertEquals("new-synthetic-hash", users.findById(uid).orElseThrow().getPassword());
+        } finally { org.springframework.security.core.context.SecurityContextHolder.clearContext(); }
+    }
+
+    @Test void refusesOversizedDraftBeforeItCanBecomeAnUnexportableFinal() {
+        Long report = newReport("adminDong");
+        var ids = new java.util.ArrayList<Long>();
+        for (int n = 0; n < 51; n++) {
+            Task t = task(group, "하단동", LocalDateTime.now());
+            TaskProgress p = progress(t, "complete", "합성 기록");
+            p.setFieldPhotos(List.of(Map.of("path", "/a.jpg"), Map.of("path", "/b.jpg"), Map.of("path", "/c.jpg")));
+            progressRepository.saveAndFlush(p); ids.add(p.getProgressId()); link(t);
+        }
+        assertStatus(HttpStatus.BAD_REQUEST, () -> reports.addItems(report, leader.getUserId(), ids));
     }
 }

@@ -74,7 +74,7 @@ public class GroupService {
             String regionSigungu,
             String regionAdmCode) {
         if (groupName == null || groupName.trim().isEmpty()) {
-            throw new RuntimeException("洹몃９ ?대쫫???낅젰?댁＜?몄슂.");
+            throw new RuntimeException("그룹 이름을 입력해 주세요.");
         }
 
         User leader = getUser(leaderUserId);
@@ -96,7 +96,7 @@ public class GroupService {
         groupMemberRepository.save(leaderMember);
 
         Map<String, Object> result = groupSummary(savedGroup, ROLE_LEADER);
-        result.put("message", "洹몃９???앹꽦?섏뿀?듬땲??");
+        result.put("message", "그룹이 생성되었습니다.");
         return result;
     }
 
@@ -111,7 +111,7 @@ public class GroupService {
         requireMember(group, leaderUserId);
 
         if (group.isPersonal()) {
-            throw new RuntimeException("媛쒖씤 ?낅Т怨듦컙? 怨듦났?낅Т ?붾㈃?먯꽌 援?룰뎔???좏깮?⑸땲??");
+            throw new RuntimeException("개인 업무공간의 활동지역은 계정 설정에서 변경해 주세요.");
         }
         WorkRegion.validate(regionSido, regionSigungu);
         group.setRegionSido(regionSido.trim());
@@ -121,7 +121,7 @@ public class GroupService {
         WorkGroup saved = workGroupRepository.save(group);
         Map<String, Object> result = groupSummary(saved,
                 saved.getLeader().getUserId().equals(leaderUserId) ? ROLE_LEADER : ROLE_MEMBER);
-        result.put("message", "?쒕룞吏??씠 蹂寃쎈릺?덉뒿?덈떎.");
+        result.put("message", "활동지역이 변경되었습니다.");
         return result;
     }
 
@@ -132,7 +132,7 @@ public class GroupService {
     @Transactional
     public WorkGroup ensurePersonalGroup(User user) {
         if (user == null || user.getUserId() == null) {
-            throw new RuntimeException("?ъ슜???뺣낫媛 ?놁뒿?덈떎.");
+            throw new RuntimeException("사용자 정보가 없습니다.");
         }
 
         userRepository.findProfileForUpdate(user.getUserId()).orElseThrow();
@@ -143,7 +143,7 @@ public class GroupService {
                     created.setName(user.getLoginId());
                     created.setLeader(user);
                     created.setPersonal(true);
-                    created.setRegionSido(user.getWorkSido() == null ? "遺?곌킅??떆" : user.getWorkSido());
+                    created.setRegionSido(user.getWorkSido() == null ? "부산광역시" : user.getWorkSido());
                     return workGroupRepository.save(created);
                 });
 
@@ -410,7 +410,7 @@ public class GroupService {
 
         Map<String, Object> result = groupSummary(group, ROLE_MEMBER);
         result.put("invitationId", invitation.getInvitationId());
-        result.put("message", "洹몃９ 珥덈?瑜??섎씫?덉뒿?덈떎.");
+        result.put("message", "그룹 초대를 수락했습니다.");
         return result;
     }
 
@@ -425,7 +425,7 @@ public class GroupService {
         groupInvitationRepository.save(invitation);
 
         Map<String, Object> result = invitationMap(invitation);
-        result.put("message", "洹몃９ 珥덈?瑜?嫄곗젅?덉뒿?덈떎.");
+        result.put("message", "그룹 초대를 거절했습니다.");
         return result;
     }
 
@@ -463,7 +463,7 @@ public class GroupService {
 
     private User getUser(Long userId) {
         if (userId == null) {
-            throw new RuntimeException("?ъ슜???뺣낫媛 ?놁뒿?덈떎.");
+            throw new RuntimeException("사용자 정보가 없습니다.");
         }
 
         User user = userRepository.findById(userId)
@@ -476,29 +476,29 @@ public class GroupService {
 
     private WorkGroup getGroup(Long groupId) {
         if (groupId == null) {
-            throw new RuntimeException("洹몃９ ?뺣낫媛 ?놁뒿?덈떎.");
+            throw new RuntimeException("그룹 정보가 없습니다.");
         }
 
         return workGroupRepository.findById(groupId)
-                .orElseThrow(() -> new RuntimeException("洹몃９??李얠쓣 ???놁뒿?덈떎."));
+                .orElseThrow(() -> new RuntimeException("그룹을 찾을 수 없습니다."));
     }
 
     private GroupInvitation getInvitation(Long invitationId) {
         return groupInvitationRepository.findById(invitationId)
-                .orElseThrow(() -> new RuntimeException("珥덈?瑜?李얠쓣 ???놁뒿?덈떎."));
+                .orElseThrow(() -> new RuntimeException("초대를 찾을 수 없습니다."));
     }
 
     private GroupMember requireMember(WorkGroup group, Long userId) {
         User user = getUser(userId);
         return groupMemberRepository.findByGroupAndUser(group, user)
-                .orElseThrow(() -> new RuntimeException("洹몃９??媛?낅맂 ?ъ슜?먮쭔 ?묎렐?????덉뒿?덈떎."));
+                .orElseThrow(() -> new RuntimeException("그룹 구성원만 접근할 수 있습니다."));
     }
 
     private User requireLeader(WorkGroup group, Long userId) {
         GroupMember member = requireMember(group, userId);
 
         if (!group.getLeader().getUserId().equals(member.getUser().getUserId())) {
-            throw new RuntimeException("??λ쭔 ?섑뻾?????덈뒗 ?묒뾽?낅땲??");
+            throw new RuntimeException("그룹장만 수행할 수 있습니다.");
         }
 
         return member.getUser();
@@ -506,13 +506,13 @@ public class GroupService {
 
     private void validateInvitationOwner(GroupInvitation invitation, Long userId) {
         if (userId == null || !invitation.getInvitee().getUserId().equals(userId)) {
-            throw new RuntimeException("蹂몄씤?먭쾶 ??珥덈?留?泥섎━?????덉뒿?덈떎.");
+            throw new RuntimeException("본인에게 온 초대만 처리할 수 있습니다.");
         }
     }
 
     private void requirePending(GroupInvitation invitation) {
         if (!INVITE_PENDING.equals(invitation.getStatus())) {
-            throw new RuntimeException("?대? 泥섎━??珥덈??낅땲??");
+            throw new RuntimeException("이미 처리된 초대입니다.");
         }
     }
 
@@ -523,7 +523,7 @@ public class GroupService {
 
         String normalized = status.trim().toUpperCase();
         if (!List.of(INVITE_PENDING, INVITE_ACCEPTED, INVITE_REJECTED).contains(normalized)) {
-            throw new RuntimeException("?щ컮瑜댁? ?딆? 珥덈? ?곹깭?낅땲??");
+            throw new RuntimeException("올바르지 않은 초대 상태입니다.");
         }
         return normalized;
     }

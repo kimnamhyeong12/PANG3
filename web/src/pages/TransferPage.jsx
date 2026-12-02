@@ -76,7 +76,7 @@ export default function TransferPage() {
     setLoading(true);
     setError(null);
     try {
-      const list = (await fetchTransfers(groupId, user.userId)) ?? [];
+      const list = (await fetchTransfers(groupId, user.userId, tab === 'received' ? 'incoming' : 'outgoing')) ?? [];
       if (seq === requestSeq.current) setTransfers(list);
     } catch (e) {
       if (seq !== requestSeq.current) return;
@@ -85,7 +85,7 @@ export default function TransferPage() {
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
-  }, [groupId, user.userId, personal, liveRevision]);
+  }, [groupId, user.userId, personal, liveRevision, tab]);
 
   useEffect(() => {
     setActionError(null);

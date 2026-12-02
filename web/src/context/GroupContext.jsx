@@ -20,6 +20,9 @@ export function GroupProvider({ children }) {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(null);
   const loadedOnceRef = useRef(false);
+  const accountRef = useRef(user?.userId);
+  const requestRef = useRef(0);
+  accountRef.current = user?.userId;
 
   const setGroupId = useCallback((nextId) => {
     if (nextId == null) localStorage.removeItem(STORAGE_KEY);
@@ -33,26 +36,40 @@ export function GroupProvider({ children }) {
   // 최초 로드만 전체 화면 로딩/에러로 막고, 이후 reload(지역 변경 후 등)는 화면을 유지한 채 백그라운드로 갱신한다.
   const reload = useCallback(async () => {
     if (!user) return;
+    const account = user.userId;
+    const request = ++requestRef.current;
+    const current = () => accountRef.current === account && requestRef.current === request;
     const initial = !loadedOnceRef.current;
     if (initial) setLoading(true);
     setError(null);
     try {
       const list = await api.get(`/api/groups/user/${user.userId}`);
+      if (!current()) return;
       setGroups(list ?? []);
       loadedOnceRef.current = true;
     } catch (e) {
+      if (!current()) return;
       if (initial) setError(errorMessage(e, '그룹 정보를 불러오지 못했습니다.'));
       else console.warn('[group] 그룹 목록 갱신 실패', e);
     } finally {
-      if (initial) setLoading(false);
-      setLoaded(true);
+      if (current()) {
+        if (initial) setLoading(false);
+        setLoaded(true);
+      }
     }
   }, [user]);
+
+  useEffect(() => {
+    loadedOnceRef.current = false;
+    setGroups([]); setLoaded(false); setLoading(Boolean(user));
+  }, [user?.userId]);
 
   useEffect(() => {
     if (user) {
       reload();
     } else if (!authLoading) {
+      requestRef.current++;
+      setLoading(false);
       // 로그인 복원 중(새로고침 직후)에는 user 가 잠깐 null 이므로 저장된 그룹을 지우지 않는다.
       setGroups([]);
       setLoaded(false);

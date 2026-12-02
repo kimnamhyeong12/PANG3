@@ -40,7 +40,7 @@ public class TaskController {
     ) {
         String status = body.get("status") != null
                 ? body.get("status").toString()
-                : body.get("taskStatus").toString();
+                : java.util.Objects.toString(body.get("taskStatus"), null);
         taskService.requireEditor(taskId, CurrentUser.id());
         return taskService.updateStatus(taskId, status);
     }

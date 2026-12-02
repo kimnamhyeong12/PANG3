@@ -53,7 +53,7 @@ public class TaskProgressService {
         String creationHash = creationKey == null ? null : RequestKeys.multipartHash(request);
         TaskProgress replay = replay(task, creationKey, creationHash);
         if (replay != null) return toResponseMap(replay, task);
-        TaskProgress progress = editableProgress(task, parseLong(request.getParameter("progressId")));
+        TaskProgress progress = editableProgress(task, parseLong(request.getParameter("progressId")), parseLong(request.getParameter("expectedLatestProgressId")));
         if (creationKey != null) { progress.setCreationRequestKey(creationKey); progress.setCreationRequestHash(creationHash); }
         validateRevision(progress, request.getParameter("expectedRevision"));
         List<Map<String, Object>> previousPhotos = progress.getFieldPhotos();
@@ -121,7 +121,7 @@ public class TaskProgressService {
         String creationHash = creationKey == null ? null : RequestKeys.bodyHash(body);
         TaskProgress replay = replay(task, creationKey, creationHash);
         if (replay != null) return toResponseMap(replay, task);
-        TaskProgress progress = editableProgress(task, parseLong(str(body.get("progressId"))));
+        TaskProgress progress = editableProgress(task, parseLong(str(body.get("progressId"))), parseLong(str(body.get("expectedLatestProgressId"))));
         if (creationKey != null) { progress.setCreationRequestKey(creationKey); progress.setCreationRequestHash(creationHash); }
         validateRevision(progress, str(body.get("expectedRevision")));
         progress.setTask(task);
@@ -180,7 +180,7 @@ public class TaskProgressService {
             syncTaskLocation(task, lat, lng);
             return Map.of("taskLatitude", lat, "taskLongitude", lng);
         }
-        TaskProgress record = editableProgress(task, id);
+        TaskProgress record = editableProgress(task, id, null);
         validateRevision(record, str(body.get("expectedRevision")));
         record.setLatitude(lat); record.setLongitude(lng);
         record.setLocationAddress(str(body.get("locationAddress")));
@@ -214,8 +214,16 @@ public class TaskProgressService {
         }
     }
 
-    private TaskProgress editableProgress(Task task, Long progressId) {
-        if (progressId == null) return new TaskProgress();
+    private TaskProgress editableProgress(Task task, Long progressId, Long expectedLatestProgressId) {
+        if (progressId == null) {
+            var latest = taskProgressRepository.findTopByTask_TaskIdOrderByCreatedAtDesc(task.getTaskId())
+                    .filter(ReportRetentionService::available);
+            if (latest.isPresent() && (!java.util.Objects.equals(expectedLatestProgressId, latest.get().getProgressId())
+                    || !"pending".equals(task.getTaskStatus())))
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                        "다른 곳에서 보고서가 등록되었습니다. 작성 내용은 유지됩니다. 최신 기록을 확인해 주세요.");
+            return new TaskProgress();
+        }
         TaskProgress progress = taskProgressRepository.findLocked(progressId)
                 .orElseThrow(() -> new IllegalArgumentException("보고서를 찾을 수 없습니다."));
         ReportRetentionService.requireAvailable(progress);
@@ -324,14 +332,38 @@ public class TaskProgressService {
 
     public void validateTaskReader(Long taskId, Long userId) { validateReader(taskService.getById(taskId), userId); }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.fieldwork.repository.CompiledReportRepository finalReports;
+
+    /** FINAL snapshots retain their own attachment grant even after the original task is deleted. */
+    public void validateFileReader(Long taskId, String fileName, Long userId) {
+        try { validateTaskReader(taskId, userId); return; }
+        catch (org.springframework.web.server.ResponseStatusException missing) {
+            if (missing.getStatusCode().value() != 404) throw missing;
+        }
+        String url = "/api/files/" + taskId + "/" + fileName;
+        if (userId != null && finalReports != null && finalReports.findReadableFinalSnapshots(userId).stream()
+                .anyMatch(report -> containsAsset(report.getSnapshotJson(), taskId, url))) return;
+        throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "사진을 찾을 수 없습니다.");
+    }
+
+    private static boolean containsAsset(Object value, Long taskId, String url) {
+        // Only server-built attachment fields confer access. Free-text comments/titles never do.
+        if (!(value instanceof Map<?, ?> snapshot) || !(snapshot.get("sections") instanceof Iterable<?> sections)) return false;
+        for (Object rawSection : sections) {
+            if (!(rawSection instanceof Map<?, ?> section) || !(section.get("items") instanceof Iterable<?> items)) continue;
+            for (Object rawItem : items) {
+                if (!(rawItem instanceof Map<?, ?> item) || !(item.get("taskId") instanceof Number id) || id.longValue() != taskId) continue;
+                if (url.equals(item.get("locationMapImage"))) return true;
+                if (item.get("photos") instanceof Iterable<?> photos)
+                    for (Object photo : photos) if (photo instanceof Map<?, ?> entry && url.equals(entry.get("url"))) return true;
+            }
+        }
+        return false;
+    }
+
     public void validateReader(Task task, Long userId) {
-        if (userId == null) throw new IllegalArgumentException("사용자 정보가 필요합니다.");
-        if (task.getGroup() != null) {
-            boolean allowed = taskService.getGroupLocations(task.getGroup().getGroupId(), userId).stream()
-                    .anyMatch(row -> task.getTaskId().equals(((Number) row.get("id")).longValue()));
-            if (allowed) return;
-        } else if (taskService.currentAssignee(task) != null && userId.equals(taskService.currentAssignee(task).getUserId())) return;
-        throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "보고서를 확인할 권한이 없습니다.");
+        taskService.requireReader(task, userId);
     }
 
     public void validateDownloadable(TaskProgress progress) {

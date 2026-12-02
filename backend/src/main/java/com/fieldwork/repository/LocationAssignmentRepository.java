@@ -14,6 +14,9 @@ import java.util.Optional;
 public interface LocationAssignmentRepository
         extends JpaRepository<LocationAssignment, Long> {
 
+    @org.springframework.data.jpa.repository.Query("select a from LocationAssignment a join fetch a.task")
+    List<LocationAssignment> findForNotifications();
+
     List<LocationAssignment> findByGroupOrderByAssignedAtDesc(WorkGroup group);
 
     List<LocationAssignment> findByGroupAndAssigneeOrderByAssignedAtDesc(

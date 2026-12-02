@@ -86,7 +86,7 @@ export const api = {
   download,
   delete: (path, body) => request('DELETE', path, { body }),
   get: (path, params, options) => request('GET', path, { params, ...options }),
-  post: (path, body, params) => request('POST', path, { body, params }),
+  post: (path, body, params, options) => request('POST', path, { body, params, ...options }),
   patch: (path, body, params) => request('PATCH', path, { body, params }),
   put: (path, body) => request('PUT', path, { body }),
 };

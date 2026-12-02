@@ -13,6 +13,9 @@ import java.util.Optional;
 
 public interface CompiledReportRepository extends JpaRepository<CompiledReport, Long> {
     List<CompiledReport> findByStatus(String status);
+    @Query("select r from CompiledReport r where r.status = 'FINAL' and r.project.group in "
+            + "(select m.group from GroupMember m where m.user.userId = :userId)")
+    List<CompiledReport> findReadableFinalSnapshots(@Param("userId") Long userId);
     void deleteByProject(Project project);
 
     List<CompiledReport> findByProjectOrderByReportIdDesc(Project project);

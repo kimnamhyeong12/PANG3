@@ -98,6 +98,16 @@ public class AdminDongService {
     }
 
     private JsonNode get(String url) {
+        // Background enrichment shares the search quota; it may safely remain unresolved.
+        if (!KakaoLocalService.reserveLookup()) return null;
+        var attributes = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (attributes != null) {
+            String name = AdminDongService.class.getName() + ".lookups";
+            Object value = attributes.getAttribute(name, 0);
+            int count = value instanceof Integer n ? n : 0;
+            if (count >= 8) return null;
+            attributes.setAttribute(name, count + 1, 0);
+        }
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(4))
                     .header("Authorization", "KakaoAK " + key).GET().build();

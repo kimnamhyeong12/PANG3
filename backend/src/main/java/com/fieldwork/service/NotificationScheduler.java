@@ -173,7 +173,7 @@ public class NotificationScheduler {
         Map<Long, Set<Long>> seenTaskIds = new LinkedHashMap<>();
 
         List<LocationAssignment> assignments =
-                locationAssignmentRepository.findAll();
+                locationAssignmentRepository.findForNotifications();
 
         for (LocationAssignment assignment : assignments) {
             User user = assignment.getAssignee();

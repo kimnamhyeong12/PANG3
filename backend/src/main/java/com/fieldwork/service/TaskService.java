@@ -204,7 +204,18 @@ public class TaskService {
 
     public Task getById(Long taskId) {
         return taskRepository.findById(taskId)
-                .orElseThrow(() -> new RuntimeException("Task not found: " + taskId));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "방문지를 찾을 수 없습니다."));
+    }
+
+    public void requireReader(Task task, Long userId) {
+        if (userId == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "보고서를 확인할 권한이 없습니다.");
+        if (task.getGroup() != null) {
+            if (groupMemberRepository.existsByGroupAndUser(task.getGroup(), getUser(userId))) return;
+        } else {
+            User owner = currentAssignee(task);
+            if (owner != null && userId.equals(owner.getUserId())) return;
+        }
+        throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "보고서를 확인할 권한이 없습니다.");
     }
 
     /** Acquire before reading ownership in a write transaction. */
@@ -221,7 +232,7 @@ public class TaskService {
 
         Long createdByUserId = toLong(body.get("createdByUserId"), body.get("userId"));
         if (createdByUserId == null) {
-            throw new RuntimeException("諛⑸Ц吏 ?앹꽦 ?ъ슜??ID媛 ?꾩슂?⑸땲??");
+            throw new RuntimeException("방문지 생성 사용자 ID가 필요합니다.");
         }
 
         String requestKey = RequestKeys.optional(body.get("requestKey"));
@@ -271,6 +282,9 @@ public class TaskService {
                 body.get("lng"),
                 body.get("longitude")
         ));
+        if (task.getLat() == null || task.getLng() == null || !Double.isFinite(task.getLat()) || !Double.isFinite(task.getLng())
+                || Math.abs(task.getLat()) > 90 || Math.abs(task.getLng()) > 180)
+            throw new IllegalArgumentException("유효한 방문지 위도·경도가 필요합니다.");
 
         // 移댄뀒怨좊━???좏깮 ?ы빆?대떎. ?좏깮?섏? ?딆? 寃쎌슦 鍮?媛?null)??洹몃?濡??좎??쒕떎.
         task.setTaskCategory(firstNonBlank(
@@ -520,7 +534,7 @@ public class TaskService {
         if (task == null) {
             Map<String, Object> result = new HashMap<>();
             result.put("taskId", taskId);
-            result.put("message", "?대? ??젣??諛⑸Ц吏?낅땲??");
+            result.put("message", "이미 삭제된 방문지입니다.");
             return result;
         }
 
@@ -534,8 +548,8 @@ public class TaskService {
                 && !status.isBlank()
                 && !"pending".equalsIgnoreCase(status)) {
 
-            throw new RuntimeException(
-                    "誘몄쿂由?諛⑸Ц吏留???젣?????덉뒿?덈떎."
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                    "미처리 방문지만 삭제할 수 있습니다."
             );
         }
 
@@ -556,7 +570,7 @@ public class TaskService {
 
         Map<String, Object> result = new HashMap<>();
         result.put("taskId", taskId);
-        result.put("message", "諛⑸Ц吏媛 ??젣?섏뿀?듬땲??");
+        result.put("message", "방문지가 삭제되었습니다.");
 
         return result;
     }
@@ -689,7 +703,7 @@ public class TaskService {
 
     private WorkGroup getGroup(Long groupId) {
         return workGroupRepository.findById(groupId)
-                .orElseThrow(() -> new RuntimeException("洹몃９??李얠쓣 ???놁뒿?덈떎."));
+                .orElseThrow(() -> new RuntimeException("그룹을 찾을 수 없습니다."));
     }
 
     private String taskDisplayName(Task task) {
@@ -720,6 +734,10 @@ public class TaskService {
     }
 
     private void applyStatusTransition(Task task, String status) {
+        status = status == null ? "" : status.trim().toLowerCase(java.util.Locale.ROOT);
+        if (java.util.Set.of("completed", "done").contains(status)) status = "complete";
+        if (!java.util.Set.of("pending", "working", "complete").contains(status))
+            throw new IllegalArgumentException("업무 상태를 확인해 주세요.");
         boolean wasComplete = isCompleteStatus(task.getTaskStatus());
         boolean willBeComplete = isCompleteStatus(status);
 

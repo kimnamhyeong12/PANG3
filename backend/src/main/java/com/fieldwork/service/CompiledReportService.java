@@ -43,6 +43,7 @@ public class CompiledReportService {
     private final CompiledReportItemRepository items;
     private final TaskProgressRepository progressRepository;
     private final UserRepository users;
+    @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager entityManager;
 
     public CompiledReportService(ProjectService projectService, CompiledReportRepository reports,
             CompiledReportItemRepository items, TaskProgressRepository progressRepository,
@@ -112,9 +113,10 @@ public class CompiledReportService {
 
     @Transactional
     public Map<String, Object> update(Long reportId, Long userId, Map<String, Object> body) {
-        CompiledReport report = loadReport(reportId);
+        CompiledReport report = lockReport(reportId);
         projectService.requireMember(report.getProject().getGroup(), userId);
         requireDraft(report);
+        validateExpectedUpdate(report, body);
         if (body.containsKey("title")) report.setTitle(requireTitle(body.get("title")));
         if (body.containsKey("groupBy")) report.setGroupBy(requireGroupBy(body.get("groupBy")));
         report.setUpdatedAt(LocalDateTime.now());
@@ -148,6 +150,7 @@ public class CompiledReportService {
         CompiledReport report = lockReport(reportId);
         projectService.requireMember(report.getProject().getGroup(), userId);
         requireDraft(report);
+        requireExportable(buildJson(report));
         LocalDateTime now = LocalDateTime.now();
         report.setStatus("FINAL");
         report.setFinalizedAt(now);
@@ -233,7 +236,7 @@ public class CompiledReportService {
     /** 담기: 멤버 누구나, DRAFT 에만. 이미 담긴 기록/다른 프로젝트/미완료는 건너뛰고 사유를 돌려준다. */
     @Transactional
     public Map<String, Object> addItems(Long reportId, Long userId, Object rawProgressIds) {
-        CompiledReport report = loadReport(reportId);
+        CompiledReport report = lockReport(reportId);
         Project project = report.getProject();
         projectService.requireMember(project.getGroup(), userId);
         requireDraft(report);
@@ -277,9 +280,10 @@ public class CompiledReportService {
 
     @Transactional
     public Map<String, Object> updateItem(Long reportId, Long progressId, Long userId, Map<String, Object> body) {
-        CompiledReport report = loadReport(reportId);
+        CompiledReport report = lockReport(reportId);
         projectService.requireMember(report.getProject().getGroup(), userId);
         requireDraft(report);
+        validateExpectedUpdate(report, body);
         CompiledReportItem item = loadItem(report, progressId);
         if (body.containsKey("overrideComment")) {
             Object raw = body.get("overrideComment");
@@ -367,7 +371,7 @@ public class CompiledReportService {
 
     @Transactional
     public Map<String, Object> removeItem(Long reportId, Long progressId, Long userId) {
-        CompiledReport report = loadReport(reportId);
+        CompiledReport report = lockReport(reportId);
         projectService.requireMember(report.getProject().getGroup(), userId);
         requireDraft(report);
         items.delete(loadItem(report, progressId));
@@ -591,7 +595,11 @@ public class CompiledReportService {
     /** Explicit edits to source fields refresh draft views; FINAL snapshots are never rewritten. */
     @Transactional
     public void sourceEdited(Long progressId, Map<String, Object> fields) {
-        for (CompiledReportItem item : items.findDraftItemsForProgress(progressId)) {
+        List<CompiledReportItem> affected = new ArrayList<>(items.findDraftItemsForProgress(progressId));
+        affected.sort(Comparator.comparing(item -> item.getReport().getReportId()));
+        for (CompiledReportItem item : affected) {
+            CompiledReport report = lockReport(item.getReport().getReportId());
+            if (!"DRAFT".equals(report.getStatus())) continue;
             if (fields.containsKey("reportName")) item.setOverrideTitle(null);
             if (fields.containsKey("mainComment")) item.setOverrideComment(null);
             if (fields.get("photoComments") instanceof Map<?, ?> changes && item.getOverridePhotoComments() != null) {
@@ -603,7 +611,7 @@ public class CompiledReportService {
                 }
                 item.setOverridePhotoComments(remaining.isEmpty() ? null : remaining);
             }
-            touch(item.getReport());
+            touch(report);
         }
         items.flush();
     }
@@ -614,8 +622,15 @@ public class CompiledReportService {
     }
 
     private CompiledReport lockReport(Long reportId) {
-        return reports.findLocked(reportId)
+        CompiledReport report = reports.findLocked(reportId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "보고서를 찾을 수 없습니다."));
+        // A query lock does not refresh an entity already present in OSIV/the transaction.
+        // Preserve our own pending mutations when the same report is re-entered.
+        if (entityManager != null) {
+            entityManager.flush();
+            entityManager.refresh(report, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        }
+        return report;
     }
 
     private CompiledReportItem loadItem(CompiledReport report, Long progressId) {
@@ -634,8 +649,27 @@ public class CompiledReportService {
     }
 
     private void touch(CompiledReport report) {
+        requireExportable(buildJson(report));
         report.setUpdatedAt(LocalDateTime.now());
         reports.saveAndFlush(report);
+    }
+
+    private static void validateExpectedUpdate(CompiledReport report, Map<String, Object> body) {
+        if (body.get("expectedUpdatedAt") != null && !Objects.equals(iso(report.getUpdatedAt()), body.get("expectedUpdatedAt")))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "다른 곳에서 보고서가 변경되었습니다. 새로 불러온 뒤 다시 수정해 주세요.");
+    }
+
+    private static void requireExportable(Map<String, Object> payload) {
+        int assets = 1; // overview map; every item also has a location map, including a blank fallback.
+        for (Object rawSection : (List<?>) payload.getOrDefault("sections", List.of())) {
+            Map<?, ?> section = (Map<?, ?>) rawSection;
+            for (Object rawItem : (List<?>) section.get("items")) {
+                Map<?, ?> item = (Map<?, ?>) rawItem;
+                assets += 1 + ((List<?>) item.get("photos")).size();
+            }
+        }
+        if (assets > 202) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "사진·위치도는 통합 보고서 하나에 최대 202개입니다. 내보낼 수 있도록 보고서를 나누어 주세요.");
     }
 
     private Map<String, Object> summaryMap(CompiledReport report) {

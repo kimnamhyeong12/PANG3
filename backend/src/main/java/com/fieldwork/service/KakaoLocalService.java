@@ -50,7 +50,7 @@ public class KakaoLocalService {
         if (path.startsWith("search/") && !parameters.containsKey("query")
                 || path.startsWith("geo/") && (!parameters.containsKey("x") || !parameters.containsKey("y"))) throw invalid();
         if (key.isBlank()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"지도 검색을 준비 중입니다.");
-        if (!PROVIDER_BUDGET.allow("local-search", 300, 60000, System.currentTimeMillis()))
+        if (!reserveLookup())
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"지도 검색 요청이 많습니다. 잠시 후 다시 시도해 주세요.");
         var uri=UriComponentsBuilder.fromUriString("https://dapi.kakao.com/v2/local/"+path);
         parameters.forEach(uri::queryParam);
@@ -62,6 +62,9 @@ public class KakaoLocalService {
         } catch(RestClientException failure) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"지도 검색을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.");
         }
+    }
+    static boolean reserveLookup() {
+        return PROVIDER_BUDGET.allow("local-search", 300, 60000, System.currentTimeMillis());
     }
     private static void integer(String value,int min,int max){try{int n=Integer.parseInt(value);if(n<min||n>max)throw invalid();}catch(NumberFormatException e){throw invalid();}}
     private static void number(String value,double min,double max){try{double n=Double.parseDouble(value);if(!Double.isFinite(n)||n<min||n>max)throw invalid();}catch(NumberFormatException e){throw invalid();}}

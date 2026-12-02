@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { apiFetch as fetch, session, subscribeAuthExpired, liveSync } from './utils/auth';
+import { API_BASE_URL } from './utils/api';
 
 import AppErrorBoundary from './components/AppErrorBoundary';
 import AppGuideHost from './components/AppGuideHost';

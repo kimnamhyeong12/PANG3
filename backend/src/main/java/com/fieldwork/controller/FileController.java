@@ -27,7 +27,8 @@ public class FileController {
             @PathVariable Long taskId,
             @PathVariable String fileName
     ) {
-        progress.validateTaskReader(taskId, com.fieldwork.security.CurrentUser.id());
+        if (!fileName.matches("[A-Za-z0-9_.-]+")) return ResponseEntity.notFound().build();
+        progress.validateFileReader(taskId, fileName, com.fieldwork.security.CurrentUser.id());
         Path file = baseDir.resolve(String.valueOf(taskId)).resolve(fileName).normalize();
         if (!file.startsWith(baseDir) || !file.toFile().isFile()) {
             return ResponseEntity.notFound().build();

@@ -55,6 +55,32 @@ class LocalReportSecurityTest {
     @Autowired ReportHtmlRenderer renderer;
     @Autowired ProjectService projects;
     @Autowired ReportMapTileService tiles;
+    @Autowired WorkGroupRepository groups;
+    @Autowired GroupMemberRepository members;
+    @Autowired ProjectRepository projectRows;
+    @Autowired CompiledReportRepository compiledRows;
+
+    @Test void finalSnapshotPhotoRemainsReadableAfterTaskDeletionOnlyForCurrentMembers() throws Exception {
+        User owner = user(), outsider = user();
+        WorkGroup group = new WorkGroup(); group.setName("합성 그룹"); group.setLeader(owner); groups.saveAndFlush(group);
+        GroupMember membership = new GroupMember(); membership.setGroup(group); membership.setUser(owner); membership.setRole("LEADER"); members.saveAndFlush(membership);
+        Project project = new Project(); project.setName("합성 프로젝트"); project.setGroup(group); projectRows.saveAndFlush(project);
+        Task task = new Task(); task.setGroup(group); task.setCreatedBy(owner); task.setCurrentAssignee(owner); task.setTaskStatus("pending"); tasks.saveAndFlush(task);
+        String url = "/api/files/" + task.getTaskId() + "/retained.jpg";
+        Path directory = temporary.resolve(task.getTaskId().toString()); Files.createDirectories(directory);
+        Files.write(directory.resolve("retained.jpg"), new byte[]{1, 2, 3});
+        Files.write(directory.resolve("unlisted.jpg"), new byte[]{4, 5, 6});
+        CompiledReport report = new CompiledReport(); report.setProject(project); report.setTitle("확정본"); report.setStatus("FINAL");
+        report.setSnapshotJson(Map.of("sections", List.of(Map.of("items", List.of(Map.of("taskId", task.getTaskId(),
+                "photos", List.of(Map.of("url", url)), "comment", url.replace("retained.jpg", "unlisted.jpg"))))))); compiledRows.saveAndFlush(report);
+        tasks.deleteById(task.getTaskId()); tasks.flush();
+        String ownerToken = token(owner), outsiderToken = token(outsider);
+        mvc.perform(get(url).header("Authorization", ownerToken)).andExpect(status().isOk());
+        mvc.perform(get(url).header("Authorization", outsiderToken)).andExpect(status().isNotFound());
+        mvc.perform(get(url.replace("retained.jpg", "unlisted.jpg")).header("Authorization", ownerToken)).andExpect(status().isNotFound());
+        members.deleteById(membership.getGroupMemberId());
+        mvc.perform(get(url).header("Authorization", ownerToken)).andExpect(status().isNotFound());
+    }
 
     private User user() {
         User value = new User(); value.setLoginId("local" + UUID.randomUUID().toString().replace("-", ""));
