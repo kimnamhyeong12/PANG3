@@ -1,0 +1,57 @@
+name: Diagnose production map search
+on:
+  push:
+    branches: [codex/search-diagnostics]
+    paths: [.github/workflows/diagnose-search.yml, tools/diagnose_search.py]
+permissions:
+  contents: read
+concurrency:
+  group: production-main
+  cancel-in-progress: false
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+      - name: Check configured search credentials without printing values
+        run: |
+          set -eu
+          params="$RUNNER_TEMP/search-parameters.json"
+          trap 'rm -f "$params"' EXIT
+          umask 077
+          aws ssm get-parameters-by-path --path /sahagu/ --recursive --with-decryption --query "Parameters[?contains(Name, 'kakao') || contains(Name, 'KAKAO')].[Name,Value]" --output json > "$params"
+          python3 tools/diagnose_search.py "$params"
+      - name: Find server
+        id: server
+        run: |
+          echo "ip=$(aws ec2 describe-instances --instance-ids '${{ secrets.EC2_INSTANCE_ID }}' --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)" >> "$GITHUB_OUTPUT"
+      - name: Find runner IP
+        id: runner
+        run: echo "ip=$(curl --fail --silent https://checkip.amazonaws.com)" >> "$GITHUB_OUTPUT"
+      - name: Allow diagnostic connection
+        id: allow
+        run: aws ec2 authorize-security-group-ingress --group-id '${{ secrets.AWS_SG_ID }}' --protocol tcp --port 22 --cidr '${{ steps.runner.outputs.ip }}/32'
+      - name: Inspect running search configuration
+        uses: appleboy/ssh-action@2ead5e36573f08b82fbfce1504f1a4b05a647c6f
+        with:
+          host: ${{ steps.server.outputs.ip }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -eu
+            cd /home/ubuntu/PANG3
+            git rev-parse --short HEAD
+            docker compose exec -T backend python - <<'PY'
+            import os,json
+            names=['KAKAO_REST_API_KEY','KAKAO_JAVASCRIPT_KEY','SPRING_CONFIG_IMPORT']
+            print(json.dumps({name:{'present':name in os.environ,'nonempty':bool(os.environ.get(name,''))} for name in names}))
+            PY
+            docker compose logs --since 20m --no-color backend 2>&1 | python3 -c 'import sys,json; lines=list(sys.stdin); print(json.dumps({"searchRelatedLogLines":sum("KakaoLocal" in line or "지도 검색" in line for line in lines),"unresolvedPlaceholder":any("Could not resolve placeholder" in line for line in lines)}))'
+      - name: Close diagnostic connection
+        if: always() && steps.allow.outcome == 'success'
+        run: aws ec2 revoke-security-group-ingress --group-id '${{ secrets.AWS_SG_ID }}' --protocol tcp --port 22 --cidr '${{ steps.runner.outputs.ip }}/32'
