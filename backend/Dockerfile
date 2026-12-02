@@ -53,4 +53,5 @@ ENV FIELDWORK_AI_PYTHON_PATH=/usr/local/bin/python \
 
 EXPOSE 8080
 USER 10001:10001
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+COPY --chmod=755 backend/docker-entrypoint.sh /usr/local/bin/fieldwork-entrypoint
+ENTRYPOINT ["/usr/local/bin/fieldwork-entrypoint"]

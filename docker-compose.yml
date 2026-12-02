@@ -34,8 +34,8 @@ services:
       # AWS 금고(SSM)에서 데이터를 가져오도록 설정
       - SPRING_CONFIG_IMPORT=aws-parameterstore:/sahagu/
       - AWS_REGION=ap-northeast-2
-      # Browser-safe JavaScript key supplied by the deployment repository variable.
-      - KAKAO_JAVASCRIPT_KEY=${VITE_KAKAO_MAP_KEY:-}
+      # Optional keys must stay absent when not configured, preserving SSM values.
+      - KAKAO_JAVASCRIPT_KEY
       # Inherit an explicit server credential, otherwise leave it unset so SSM wins.
       # An empty default masks SSM's kakao.rest-api-key through Spring's relaxed lookup.
       - KAKAO_REST_API_KEY
@@ -44,7 +44,7 @@ services:
       - SPRING_DATASOURCE_USERNAME=sahagu_admin
       # 금고에 저장한 '/sahagu/db/password'를 자동으로 대입
       - SPRING_DATASOURCE_PASSWORD=$${db.password}
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_API_KEY
       # 운영 DB에 테이블이 없을 때 Hibernate가 자동으로 생성/갱신하도록 설정
       # (로컬 application.yml의 ddl-auto 설정이 배포 이미지엔 포함 안 되므로 여기서 지정)
       - SPRING_JPA_HIBERNATE_DDL_AUTO=update

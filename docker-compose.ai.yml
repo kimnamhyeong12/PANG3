@@ -14,7 +14,7 @@ services:
       - ./ai/output:/app/ai/output:rw
     environment:
       - AWS_REGION=${AWS_REGION:-ap-northeast-2}
-      - S3_BUCKET_NAME=${S3_BUCKET_NAME:-}
+      - S3_BUCKET_NAME
       - SSM_GEMINI_PARAM=${SSM_GEMINI_PARAM:-/sahagu/gemini/api-key}
       # 백엔드 ProcessBuilder 경로 (컨테이너 내부 기준)
       - FIELDWORK_AI_PYTHON_PATH=/app/ai/venv/bin/python
@@ -22,7 +22,7 @@ services:
       - FIELDWORK_AI_OUTPUT_DIR=/app/ai/output
       - FIELDWORK_UPLOAD_BASE_DIR=/app/ai/uploads
       # 호스트에서 만든 venv 를 마운트할 때 사용 (EC2 Linux amd64)
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_API_KEY
 
   # (선택) AI 단독 테스트용 — HTTP API 없이 CLI만
   ai:
@@ -38,5 +38,5 @@ services:
       - ./ai/output:/app/output:rw
       - ./ai/samples:/app/samples:ro
     environment:
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_API_KEY
     working_dir: /app

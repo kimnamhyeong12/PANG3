@@ -28,7 +28,6 @@ import DashboardScreen from './screens/DashboardScreen';
 import DownloadScreen from './screens/DownloadScreen';
 import FieldActionScreen from './screens/FieldActionScreen';
 import GroupCreateScreen from './screens/GroupCreateScreen';
-import GroupInvitationsScreen from './screens/GroupInvitationsScreen';
 import GroupInviteDialog from './components/GroupInviteDialog';
 import { groupInviteToken } from './utils/groupInviteLinks';
 import GroupReportsScreen from './screens/GroupReportsScreen';
@@ -1136,9 +1135,6 @@ function AppContent() {
               onCreate={() =>
                 go('groupCreate')
               }
-              onInvitations={() =>
-                go('groupInvitations')
-              }
               onOpenGroup={async (group) => {
                 rememberAvailableGroup(group);
                 if (String(group?.groupId) !== String(activeGroup?.groupId)) {
@@ -1163,21 +1159,6 @@ function AppContent() {
                 selectActiveGroup(group);
                 setGroupWorkspaceTab('settings');
                 go('groupWorkspace', { replace: true });
-              }}
-            />
-          )}
-
-          {screen === 'groupInvitations' && (
-            <GroupInvitationsScreen
-              user={user}
-              onBack={() =>
-                go('groupHome')
-              }
-              onAccepted={(group) => {
-                rememberAvailableGroup(group);
-                selectActiveGroup(group);
-                setGroupWorkspaceTab('dashboard');
-                go('groupWorkspace');
               }}
             />
           )}
@@ -1697,7 +1678,6 @@ function BottomNavigation({
         : [
           'groupHome',
           'groupCreate',
-          'groupInvitations',
           'groupDetail',
           'groupWorkspace',
           'groupSettings',

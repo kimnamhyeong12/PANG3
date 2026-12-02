@@ -14,6 +14,7 @@ const Invite=load('components/GroupInviteLinkButton.js',{react,'react-native':na
   const ref={current:null};const props={compact:true,buttonRef:ref,groupId:17,groupName:'테스트 그룹'};
   const render=()=>{cursor=0;return Invite(props);};
   let button=render();assert.equal(button.type,'Button');assert.equal(button.props.ref,ref);
+  assert.equal(button.props.accessibilityLabel,'초대링크');
   const row=CardTitle({icon:'people-outline',title:'팀원 관리',suffix:'(1명)',action:button});
   assert.equal(row.props.children.at(-1),button,'invite control must be inside the same heading row');
   assert.equal(button.props.style.marginTop,undefined,'compact control has no below-heading offset');

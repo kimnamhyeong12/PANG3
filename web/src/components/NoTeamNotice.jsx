@@ -10,7 +10,7 @@ export default function NoTeamNotice() {
     <div className="full-center">
       <div className="card login-card no-team">
         <p className="no-team-title">소속된 팀이 없습니다.</p>
-        <p className="no-team-desc">팀에 초대받은 뒤 다시 로그인해주세요.</p>
+        <p className="no-team-desc">초대링크를 열어 팀에 참여해 주세요.</p>
         <button
           type="button"
           className="btn-primary"

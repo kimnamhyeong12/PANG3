@@ -154,6 +154,10 @@ jobs:
           script: |
             set -eu
             cd /home/ubuntu/PANG3
+            # Only provide the public map key when configured; blank overrides hide SSM.
+            if [ -n "${VITE_KAKAO_MAP_KEY:-}" ]; then
+              export KAKAO_JAVASCRIPT_KEY="$VITE_KAKAO_MAP_KEY"
+            fi
             test "$(git branch --show-current)" = "main"
             # Preserve the server's npm-generated lockfile without discarding other edits.
             unexpected_changes="$(git status --porcelain --untracked-files=all | sed '/^ M web\/package-lock.json$/d; /^?? report_latest.hwpx$/d')"
