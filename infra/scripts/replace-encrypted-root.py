@@ -27,17 +27,57 @@ if '--preflight' in sys.argv:
     aws('ec2','create-volume','--size',str(volume['Size']),'--availability-zone',volume['AvailabilityZone'],'--volume-type','gp3','--encrypted','--dry-run',allow_dry_run=True)
     with open(os.environ['GITHUB_OUTPUT'],'a') as out:out.write('needed=true\n')
     print('Encrypted root replacement preflight passed; application has not been paused.');raise SystemExit(0)
-if os.environ.get('BACKUP_AND_WRITERS_VERIFIED')!='true':raise RuntimeError('Verified backup and paused application writers are required.')
 def wait(service,waiter,*args):
+    # Initial EBS snapshots can legitimately exceed the CLI ten-minute waiter.
+    if service=='ec2' and waiter=='snapshot-completed':
+        snapshot_id=args[1]
+        for attempt in range(160):
+            status=aws('ec2','describe-snapshots','--snapshot-ids',snapshot_id)['Snapshots'][0]['State']
+            if status=='completed':return
+            if status=='error':raise RuntimeError('Storage snapshot entered error state; original root retained.')
+            if attempt%12==0:print('Waiting for EBS preparation; original disk retained.',flush=True)
+            time.sleep(15)
+        raise RuntimeError('Storage preparation exceeded forty minutes; original root retained.')
     p=subprocess.run(['aws',service,'wait',waiter,*args],capture_output=True,text=True)
     if p.returncode:raise RuntimeError('Storage preparation timeout; original root retained.')
+
+def report(record):
+    payload=json.dumps(record).encode()
+    cipher=subprocess.run(['openssl','pkeyutl','-encrypt','-pubin','-inkey','infra/keys/security-bootstrap-public.pem','-pkeyopt','rsa_padding_mode:oaep','-pkeyopt','rsa_oaep_md:sha256'],input=payload,capture_output=True,check=True).stdout
+    print('SECURITY_VOLUME_CIPHERTEXT='+base64.b64encode(cipher).decode(),flush=True)
+
+if '--prepare' in sys.argv:
+    # This online checkpoint is NEVER used as the final root. Once writers
+    # stop, a fresh snapshot includes every intervening database change.
+    snapshots=aws('ec2','describe-snapshots','--owner-ids','self','--filters',f'Name=volume-id,Values={root}','Name=tag:Purpose,Values=security-encryption-migration')['Snapshots']
+    snapshots=[x for x in snapshots if x['State'] in ('pending','completed')]
+    if snapshots:seed=max(snapshots,key=lambda x:x['StartTime'])['SnapshotId']
+    else:
+        seed=aws('ec2','create-snapshot','--volume-id',root,'--description','Pinwork online encryption preparation','--tag-specifications',json.dumps([{'ResourceType':'snapshot','Tags':[{'Key':'Purpose','Value':'security-encryption-migration'}]}]))['SnapshotId']
+    report({'warmSourceSnapshot':seed})
+    wait('ec2','snapshot-completed','--snapshot-ids',seed)
+    warm_tags=json.dumps([{'ResourceType':'snapshot','Tags':[{'Key':'Purpose','Value':'security-encryption-warmup'},{'Key':'SourceVolume','Value':root}]}])
+    copies=aws('ec2','describe-snapshots','--owner-ids','self','--filters','Name=tag:Purpose,Values=security-encryption-warmup',f'Name=tag:SourceVolume,Values={root}')['Snapshots']
+    copies=[x for x in copies if x['State'] in ('pending','completed')]
+    if copies:warm=max(copies,key=lambda x:x['StartTime'])['SnapshotId']
+    else:warm=aws('ec2','copy-snapshot','--source-region',region,'--source-snapshot-id',seed,'--encrypted','--description','Pinwork online encrypted preparation','--tag-specifications',warm_tags)['SnapshotId']
+    report({'warmEncryptedSnapshot':warm})
+    wait('ec2','snapshot-completed','--snapshot-ids',warm)
+    print('Online encrypted preparation complete; a fresh paused-writer snapshot is still required.',flush=True)
+    raise SystemExit(0)
+
+if os.environ.get('BACKUP_AND_WRITERS_VERIFIED')!='true':raise RuntimeError('Verified backup and paused application writers are required.')
+
 tags=json.dumps([{'ResourceType':'snapshot','Tags':[{'Key':'Application','Value':'Pinwork'},{'Key':'Purpose','Value':'security-encryption-migration'}]}])
 snapshot=aws('ec2','create-snapshot','--volume-id',root,'--description','Pinwork verified writer-paused root migration','--tag-specifications',tags)['SnapshotId']
-print('Consistent root snapshot requested; waiting for encrypted replacement preparation.')
+report({'sourceSnapshot':snapshot})
+print('Consistent root snapshot requested; waiting for encrypted replacement preparation.',flush=True)
 wait('ec2','snapshot-completed','--snapshot-ids',snapshot)
 encrypted=aws('ec2','copy-snapshot','--source-region',region,'--source-snapshot-id',snapshot,'--encrypted','--description','Pinwork encrypted recovery snapshot')['SnapshotId']
+report({'encryptedSnapshot':encrypted})
 wait('ec2','snapshot-completed','--snapshot-ids',encrypted)
 replacement=aws('ec2','create-volume','--snapshot-id',encrypted,'--availability-zone',volume['AvailabilityZone'],'--volume-type','gp3','--encrypted')['VolumeId']
+report({'newVolume':replacement})
 wait('ec2','volume-available','--volume-ids',replacement)
 task=aws('ec2','create-replace-root-volume-task','--instance-id',instance,'--volume-id',replacement,'--no-delete-replaced-root-volume')['ReplaceRootVolumeTask']['ReplaceRootVolumeTaskId']
 print('Encrypted root replacement requested; original disk retained for recovery.')

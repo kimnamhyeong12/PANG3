@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   encrypt:
-    timeout-minutes: 60
+    timeout-minutes: 180
     runs-on: ubuntu-latest
     env:
       TARGET_INSTANCE: ${{ secrets.EC2_INSTANCE_ID }}
@@ -24,6 +24,9 @@ jobs:
       - name: Check replacement support and permissions
         id: preflight
         run: python3 infra/scripts/replace-encrypted-root.py --preflight
+      - name: Prepare initial encrypted copy while application stays available
+        if: steps.preflight.outputs.needed == 'true'
+        run: python3 -u infra/scripts/replace-encrypted-root.py --prepare
       - name: Find maintenance endpoints
         if: steps.preflight.outputs.needed == 'true'
         id: endpoints
