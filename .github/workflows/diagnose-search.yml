@@ -18,14 +18,10 @@ jobs:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
-      - name: Check configured search credentials without printing values
+      - name: List SSM setting names without retrieving values
         run: |
           set -eu
-          params="$RUNNER_TEMP/search-parameters.json"
-          trap 'rm -f "$params"' EXIT
-          umask 077
-          aws ssm get-parameter --name /sahagu/kakao.rest-api-key --with-decryption --output json > "$params"
-          python3 tools/diagnose_search.py "$params"
+          aws ssm describe-parameters --parameter-filters Key=Name,Option=BeginsWith,Values=/sahagu/ --query 'Parameters[].Name' --output json
       - name: Find server
         id: server
         run: |
@@ -48,10 +44,26 @@ jobs:
             git rev-parse --short HEAD
             docker compose exec -T backend python - <<'PY'
             import os,json
-            names=['KAKAO_REST_API_KEY','KAKAO_JAVASCRIPT_KEY','SPRING_CONFIG_IMPORT']
+            prefixes=('KAKAO_','GEMINI_','S3_','SPRING_','AWS_','FIELDWORK_','SMTP_','SOCIAL_','SGIS_','VWORLD_','KOREA_')
+            names=sorted(set(name for name in os.environ if name.startswith(prefixes))|{'KAKAO_REST_API_KEY','KAKAO_JAVASCRIPT_KEY','GEMINI_API_KEY','S3_BUCKET_NAME','SPRING_PROFILES_ACTIVE'})
             print(json.dumps({name:{'present':name in os.environ,'nonempty':bool(os.environ.get(name,''))} for name in names}))
             PY
-            docker compose logs --since 20m --no-color backend 2>&1 | python3 -c 'import sys,json; lines=list(sys.stdin); print(json.dumps({"searchRelatedLogLines":sum("KakaoLocal" in line or "지도 검색" in line for line in lines),"unresolvedPlaceholder":any("Could not resolve placeholder" in line for line in lines)}))'
+            python3 - <<'PY'
+            import json,re,subprocess
+            from pathlib import Path
+            report={}
+            for filename in ('.env','web/.env','infra/config.env'):
+                path=Path(filename)
+                if not path.is_file():continue
+                rows={}
+                for line in path.read_text().splitlines():
+                    match=re.match(r'\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)',line)
+                    if match:rows[match[1]]={'empty':not match[2].strip().strip(chr(34)+chr(39))}
+                report[filename]=rows
+            config=json.loads(subprocess.check_output(['docker','compose','config','--format','json'],stderr=subprocess.DEVNULL,text=True))
+            report['compose']={name:{key:{'empty':value in (None,''),'unset':value is None} for key,value in (service.get('environment') or {}).items()} for name,service in config['services'].items()}
+            print(json.dumps(report))
+            PY
       - name: Close diagnostic connection
         if: always() && steps.allow.outcome == 'success'
         run: aws ec2 revoke-security-group-ingress --group-id '${{ secrets.AWS_SG_ID }}' --protocol tcp --port 22 --cidr '${{ steps.runner.outputs.ip }}/32'
