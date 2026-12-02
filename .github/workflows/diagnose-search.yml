@@ -44,9 +44,12 @@ jobs:
             git rev-parse --short HEAD
             docker compose exec -T backend python - <<'PY'
             import os,json
+            with open('/proc/1/environ','rb') as source:
+                entries=source.read().split(b'\0')
+            runtime=dict(entry.decode('utf-8','replace').split('=',1) for entry in entries if b'=' in entry)
             prefixes=('KAKAO_','GEMINI_','S3_','SPRING_','AWS_','FIELDWORK_','SMTP_','SOCIAL_','SGIS_','VWORLD_','KOREA_')
-            names=sorted(set(name for name in os.environ if name.startswith(prefixes))|{'KAKAO_REST_API_KEY','KAKAO_JAVASCRIPT_KEY','GEMINI_API_KEY','S3_BUCKET_NAME','SPRING_PROFILES_ACTIVE'})
-            print(json.dumps({name:{'present':name in os.environ,'nonempty':bool(os.environ.get(name,''))} for name in names}))
+            names=sorted(set(name for name in runtime if name.startswith(prefixes))|{'KAKAO_REST_API_KEY','KAKAO_JAVASCRIPT_KEY','GEMINI_API_KEY','S3_BUCKET_NAME','SPRING_PROFILES_ACTIVE'})
+            print(json.dumps({'effectiveJavaEnvironment':{name:{'present':name in runtime,'nonempty':bool(runtime.get(name,''))} for name in names},'startupGuardInstalled':os.access('/usr/local/bin/fieldwork-entrypoint',os.X_OK)}))
             PY
             python3 - <<'PY'
             import json,re,subprocess
