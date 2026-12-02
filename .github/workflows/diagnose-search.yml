@@ -22,6 +22,24 @@ jobs:
         run: |
           set -eu
           aws ssm describe-parameters --parameter-filters Key=Name,Option=BeginsWith,Values=/sahagu/ --query 'Parameters[].Name' --output json
+      - name: Read security metadata without secret values
+        env:
+          TARGET_INSTANCE: ${{ secrets.EC2_INSTANCE_ID }}
+          TARGET_GROUP: ${{ secrets.AWS_SG_ID }}
+        run: |
+          python3 - <<'PY'
+          import subprocess,json,os
+          def query(label,args,transform):
+              p=subprocess.run(['aws',*args,'--output','json'],capture_output=True,text=True)
+              if p.returncode:
+                  print(json.dumps({'check':label,'available':False,'accessDenied':'AccessDenied' in p.stderr or 'UnauthorizedOperation' in p.stderr}));return
+              print(json.dumps({'check':label,'available':True,'result':transform(json.loads(p.stdout))}))
+          query('ssm-encryption',['ssm','describe-parameters','--parameter-filters','Key=Name,Option=BeginsWith,Values=/sahagu/'],lambda j:[{'name':p['Name'],'type':p['Type']} for p in j['Parameters']])
+          query('security-group',['ec2','describe-security-groups','--group-ids',os.environ['TARGET_GROUP']],lambda j:[{'protocol':p['IpProtocol'],'from':p.get('FromPort'),'to':p.get('ToPort'),'worldIpv4':any(r.get('CidrIp')=='0.0.0.0/0' for r in p.get('IpRanges',[])),'worldIpv6':any(r.get('CidrIpv6')=='::/0' for r in p.get('Ipv6Ranges',[]))} for g in j['SecurityGroups'] for p in g['IpPermissions']])
+          query('instance-metadata',['ec2','describe-instances','--instance-ids',os.environ['TARGET_INSTANCE']],lambda j:[{'metadata':i.get('MetadataOptions'),'hasInstanceRole':bool(i.get('IamInstanceProfile'))} for r in j['Reservations'] for i in r['Instances']])
+          query('disk-encryption',['ec2','describe-volumes','--filters','Name=attachment.instance-id,Values='+os.environ['TARGET_INSTANCE']],lambda j:[{'encrypted':v['Encrypted'],'sizeGiB':v['Size'],'type':v['VolumeType']} for v in j['Volumes']])
+          query('aws-account-mfa',['iam','get-account-summary'],lambda j:{k:v for k,v in j['SummaryMap'].items() if k in ['AccountMFAEnabled','AccountAccessKeysPresent','AccountPasswordPresent','Users','MFADevicesInUse']})
+          PY
       - name: Find server
         id: server
         run: |
@@ -66,6 +84,41 @@ jobs:
             config=json.loads(subprocess.check_output(['docker','compose','config','--format','json'],stderr=subprocess.DEVNULL,text=True))
             report['compose']={name:{key:{'empty':value in (None,''),'unset':value is None} for key,value in (service.get('environment') or {}).items()} for name,service in config['services'].items()}
             print(json.dumps(report))
+            PY
+      - name: Read server security metadata
+        uses: appleboy/ssh-action@2ead5e36573f08b82fbfce1504f1a4b05a647c6f
+        with:
+          host: ${{ steps.server.outputs.ip }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -eu
+            cd /home/ubuntu/PANG3
+            docker compose exec -T backend python - <<'PY'
+            import os,json,importlib.metadata,zipfile,io,re
+            packages=sorted([{'name':d.metadata['Name'],'version':d.version} for d in importlib.metadata.distributions()],key=lambda x:x['name'].lower())
+            java=[]
+            with zipfile.ZipFile('/app/app.jar') as jar:
+                for entry in jar.namelist():
+                    if not entry.startswith('BOOT-INF/lib/') or not entry.endswith('.jar'):continue
+                    with zipfile.ZipFile(io.BytesIO(jar.read(entry))) as dep:
+                        for name in dep.namelist():
+                            if name.startswith('META-INF/maven/') and name.endswith('/pom.properties'):
+                                props=dict(re.findall(r'^(groupId|artifactId|version)=(.+)$',dep.read(name).decode(errors='replace'),re.M))
+                                if len(props)==3:java.append(props)
+            print(json.dumps({'audit':'production-packages','uid':os.getuid(),'python':packages,'java':java}))
+            PY
+            docker compose exec -T db psql -U sahagu_admin -d sahagu_fieldwork -Atc "select json_build_object('audit','db-permissions','applicationDbUserSuperuser',rolsuper,'applicationDbUserCreateRole',rolcreaterole,'applicationDbUserCreateDb',rolcreatedb) from pg_roles where rolname=current_user;"
+            python3 - <<'PY'
+            import subprocess,json,os,stat
+            nginx=subprocess.run(['sudo','-n','nginx','-T'],capture_output=True,text=True)
+            text=nginx.stdout
+            bindings={}
+            for service in ['sahagu-api','sahagu-db']:
+                p=subprocess.run(['docker','inspect',service,'--format','{{json .HostConfig.PortBindings}}'],capture_output=True,text=True)
+                if p.returncode==0:bindings[service]=json.loads(p.stdout)
+            cron=subprocess.run(['crontab','-l'],capture_output=True,text=True)
+            print(json.dumps({'audit':'host-config','nginxReadable':nginx.returncode==0,'hstsConfigured':'Strict-Transport-Security' in text,'cspConfigured':'Content-Security-Policy' in text,'proxyForwardsProto':'X-Forwarded-Proto' in text,'realIpConfigured':'set_real_ip_from' in text or 'real_ip_header' in text,'portBindings':bindings,'envFileMode':oct(stat.S_IMODE(os.stat('.env').st_mode)) if os.path.isfile('.env') else None,'userCronHasDbBackup':'pg_dump' in cron.stdout or 'backup' in cron.stdout.lower()}))
             PY
       - name: Close diagnostic connection
         if: always() && steps.allow.outcome == 'success'
