@@ -127,16 +127,6 @@ public class GroupController {
                 .toList();
     }
 
-    private Long longValue(Object value) {
-        if (value == null) {
-            throw new RuntimeException("필수 값이 누락되었습니다.");
-        }
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
-        return Long.parseLong(value.toString());
-    }
-
     private String stringValue(Object value) {
         return value == null ? null : value.toString();
     }

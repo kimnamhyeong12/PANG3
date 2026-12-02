@@ -3,7 +3,6 @@ import { apiFetch as fetch } from '../utils/auth';
 import useLiveRevision from '../utils/useLiveRevision';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   AppState,
   ScrollView,
   StyleSheet,

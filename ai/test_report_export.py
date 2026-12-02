@@ -1,6 +1,5 @@
 """Synthetic HWPX export checks; never loads .env or calls the AI/network client."""
 import ast
-import json
 import os
 import re
 import sys

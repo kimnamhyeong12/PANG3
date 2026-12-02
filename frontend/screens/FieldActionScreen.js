@@ -570,25 +570,7 @@ export default function FieldActionScreen({
     );
   };
 
-  const updatePhotoComment = (
-    index,
-    text
-  ) => {
-    const nextPhotos = photos.map(
-        (
-          photo,
-          photoIndex
-        ) =>
-          photoIndex === index
-            ? {
-                ...photo,
-                comment: text,
-              }
-            : photo
-      );
-    setPhotos(nextPhotos);
-    setStatus(previous => statusFromRecords(previous, nextPhotos));
-  };
+
 
   const editExistingPhoto = (
     index

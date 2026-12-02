@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import PlaceSearchOverlay from './PlaceSearchOverlay';
 import KakaoMapWebView from './KakaoMapWebView';
 import { placeLocation } from '../utils/placeSearch';
-import { ScreenHeader, PrimaryButton } from './ui';
+import { ScreenHeader } from './ui';
 import { colors } from '../constants/design';
 
 export default function WorkplaceField({ value, onChange, userId, disabled = false, required = false }) {

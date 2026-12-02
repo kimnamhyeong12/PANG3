@@ -13,7 +13,7 @@ import ReportLocationPicker from '../components/ReportLocationPicker';
 import { colors, radius, spacing } from '../constants/design';
 import { apiFetch } from '../utils/auth';
 import { uploadContext } from '../utils/bulkUpload';
-import { importPhotos, photoCoordinates, usablePhotoCoordinates } from '../utils/photoImport';
+import { photoCoordinates, usablePhotoCoordinates } from '../utils/photoImport';
 import { resolvePhotoMetadata } from '../utils/photoMetadata';
 import { requestPhotoPermissions } from '../utils/photoPermissions';
 import { mergeRegistrationPhotos, fillMissingPhotoNames, registrationProblem, photoAddress, suggestedPhotoName, registerPhotoBatch } from '../utils/photoRegistration';

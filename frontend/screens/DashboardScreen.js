@@ -1551,60 +1551,7 @@ function SectionHeader({ title }) {
   );
 }
 
-function Kpi({
-  label,
-  value,
-  suffix = '건',
-  tone,
-  wide = false,
-}) {
-  return (
-    <View
-      style={[
-        styles.kpi,
-        wide &&
-          styles.kpiWide,
-      ]}
-    >
-      <View
-        style={[
-          styles.kpiDot,
-          {
-            backgroundColor:
-              tone,
-          },
-        ]}
-      />
 
-      <Text
-        style={
-          styles.kpiLabel
-        }
-      >
-        {label}
-      </Text>
-
-      <Text
-        style={[
-          styles.kpiValue,
-          {
-            color: tone,
-          },
-        ]}
-      >
-        {value}
-
-        <Text
-          style={
-            styles.kpiSuffix
-          }
-        >
-          {suffix}
-        </Text>
-      </Text>
-    </View>
-  );
-}
 
 function StatusLegend() {
   return (

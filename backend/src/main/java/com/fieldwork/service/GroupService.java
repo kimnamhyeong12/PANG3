@@ -18,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -494,16 +493,6 @@ public class GroupService {
                 .orElseThrow(() -> new RuntimeException("그룹 구성원만 접근할 수 있습니다."));
     }
 
-    private User requireLeader(WorkGroup group, Long userId) {
-        GroupMember member = requireMember(group, userId);
-
-        if (!group.getLeader().getUserId().equals(member.getUser().getUserId())) {
-            throw new RuntimeException("그룹장만 수행할 수 있습니다.");
-        }
-
-        return member.getUser();
-    }
-
     private void validateInvitationOwner(GroupInvitation invitation, Long userId) {
         if (userId == null || !invitation.getInvitee().getUserId().equals(userId)) {
             throw new RuntimeException("본인에게 온 초대만 처리할 수 있습니다.");
@@ -634,24 +623,6 @@ public class GroupService {
         map.put("inviteeLoginId", invitation.getInvitee().getLoginId());
         map.put("inviteeName", invitation.getInvitee().getName());
         return map;
-    }
-
-    private String taskDisplayName(Task task) {
-        if (task == null) {
-            return "방문지";
-        }
-
-        if (task.getDetailAddress() != null
-                && !task.getDetailAddress().isBlank()) {
-            return task.getDetailAddress();
-        }
-
-        if (task.getTaskCategory() != null
-                && !task.getTaskCategory().isBlank()) {
-            return task.getTaskCategory();
-        }
-
-        return "방문지";
     }
 
     private Map<String, Object> assignmentMap(LocationAssignment assignment) {

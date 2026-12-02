@@ -39,16 +39,6 @@ public class NotificationController {
         );
     }
 
-    private Long longValue(Object value) {
-        if (value == null || value.toString().isBlank()) {
-            return null;
-        }
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
-        return Long.valueOf(value.toString());
-    }
-
     private String stringValue(Object value) {
         return value == null ? null : value.toString();
     }

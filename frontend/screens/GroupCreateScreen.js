@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { showAlert } from '../components/CustomAlert';
 import { PrimaryButton, ScreenHeader } from '../components/ui';
 import { groupApi } from '../utils/groupApi';

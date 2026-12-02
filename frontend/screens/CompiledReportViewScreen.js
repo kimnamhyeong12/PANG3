@@ -23,7 +23,7 @@ export function allowReportNavigation(url) {
   return Boolean(host) && KAKAO_HOST.test(host);
 }
 
-const safeFileName = (value) => String(value || '보고서').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/_+/g, '_').slice(0, 80);
+
 
 // 통합 보고서 미리보기. 앱의 프로젝트 화면에서 편집·확정한다.
 // progressId 를 주면 건별 보고서 미리보기 (받기는 목록에서 하므로 HWPX 버튼 없음)

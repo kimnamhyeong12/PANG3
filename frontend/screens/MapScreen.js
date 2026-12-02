@@ -14,7 +14,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
-  FlatList,
   Keyboard,
   Modal,
   PanResponder,

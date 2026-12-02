@@ -1,9 +1,7 @@
 package com.fieldwork.service;
 
-import com.fieldwork.entity.VisitDurationSnapshot;
 import com.fieldwork.repository.VisitDurationSnapshotRepository;
 import jakarta.persistence.EntityManager;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;

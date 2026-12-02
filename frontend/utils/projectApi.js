@@ -102,7 +102,7 @@ export function injectKakaoKey(html, key) {
 // ---------- 작업 기록 저장 후 "보고서에도 담기" (Phase 4, B②) ----------
 
 // → { projectId|null, projectName, draftReports:[{reportId,title,itemCount}] }
-export const fetchTaskProjectContext = (taskId, userId) => groupApi(projectPaths.taskContext(taskId, userId));
+
 
 // 저장 성공 뒤 별도 호출. 절대 throw 하지 않는다 → { ok, message }. 이미 담김은 성공으로 본다.
 export async function addSavedProgressToReport(reportId, userId, progressId) {
@@ -136,5 +136,3 @@ export const updateReportItem = (reportId, userId, progressId, patch) => groupAp
 export const finalizeCompiledReport = (reportId, userId) => groupApi(`/api/compiled-reports/${reportId}/finalize`, { method: 'POST', body: JSON.stringify({ userId }) });
 export const reviseCompiledReport = (reportId, userId) => groupApi(`/api/compiled-reports/${reportId}/revise`, { method: 'POST', body: JSON.stringify({ userId }) });
 export const fetchReportVersions = (reportId, userId) => groupApi(`/api/compiled-reports/${reportId}/versions${buildQuery({ userId })}`);
-export const fetchProjectSourceReport = progressId => groupApi(`/api/progress-reports/${progressId}`);
-export const updateProjectSourceReport = (progressId, patch) => groupApi(`/api/progress-reports/${progressId}`, { method: 'PATCH', body: JSON.stringify(patch) });

@@ -367,15 +367,6 @@ public class ReportHtmlRenderer {
         return String.format(java.util.Locale.ROOT, "%.2f", Math.max(0, Math.min(1, ratio)) * 100);
     }
 
-    private static String row(String label, String valueHtml) {
-        return "<tr><th>" + label + "</th><td>" + valueHtml + "</td></tr>";
-    }
-
-    private static String range(Object from, Object to) {
-        if (from == null && to == null) return "-";
-        return Objects.toString(from, "") + " ~ " + Objects.toString(to, "");
-    }
-
     private static String date(Object value) {
         String text = Objects.toString(value, "");
         if (text.isEmpty()) return "-";

@@ -2,7 +2,7 @@
 import io
 from zipfile import ZipFile
 import test_report_export as export
-from PIL import Image, ImageOps, ImageChops
+from PIL import Image, ImageOps
 
 
 def main():

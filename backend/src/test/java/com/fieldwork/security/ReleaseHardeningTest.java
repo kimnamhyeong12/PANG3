@@ -4,7 +4,6 @@ import com.fieldwork.controller.ApiExceptionHandler;
 import com.fieldwork.controller.UnexpectedExceptionHandler;
 import com.fieldwork.config.FieldworkProperties;
 import com.fieldwork.service.FileStorageService;
-import org.springframework.mock.web.MockMultipartFile;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.nio.file.Files;

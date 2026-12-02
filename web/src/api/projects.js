@@ -65,9 +65,7 @@ export function linkProjectTasks(projectId, userId, taskIds) {
 }
 
 // 여러 건 해제 → { unlinked:[taskId] } (연결 안 된 id 는 건너뜀)
-export function unlinkProjectTasks(projectId, userId, taskIds) {
-  return api.post(`/api/projects/${projectId}/tasks/unlink`, { userId, taskIds });
-}
+
 
 export function unlinkProjectTask(projectId, taskId, userId) {
   return del(`/api/projects/${projectId}/tasks/${taskId}`, { userId });
@@ -213,4 +211,3 @@ export function safeFileName(value) {
 
 export const fetchProjectPlaces = projectId => api.get(`/api/projects/${projectId}/places`);
 export const registerProjectPlaces = (projectId, userId, placeIds, allowActive = false) => api.post(`/api/projects/${projectId}/places/register`, { userId, placeIds, allowActive });
-export const linkReportsToProject = (projectId, userId, progressIds) => api.post(`/api/projects/${projectId}/link-reports`, { userId, progressIds });
