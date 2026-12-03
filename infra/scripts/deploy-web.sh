@@ -6,7 +6,7 @@ python3 "$project_root/infra/scripts/install-nginx-security.py"
 cd "$project_root/web"
 npm ci --no-audit --no-fund
 npm run build
-python3 "$project_root/tools/build_app_links.py"
+python3 "$project_root/tools/build_app_links.py" --output dist/.well-known
 # Nginx serves non-/api paths from the web root. Publish the runtime from the
 # running API image; otherwise /report-runtime/* silently returns the SPA HTML.
 python3 "$project_root/tools/publish_report_runtime.py" --base-url http://127.0.0.1:8080 --output dist/report-runtime

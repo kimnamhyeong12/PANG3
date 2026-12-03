@@ -8,6 +8,13 @@ class KakaoNavigationModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("KakaoNavigation")
 
+    AsyncFunction("getInstallInviteToken") { promise: Promise ->
+      InstallInvite.read(requireNotNull(appContext.reactContext)) { promise.resolve(it) }
+    }
+    AsyncFunction("acknowledgeInstallInviteToken") {
+      InstallInvite.acknowledge(requireNotNull(appContext.reactContext))
+    }
+
     AsyncFunction("readFacilityOriginalPhoto") { uri: String ->
       FacilityOriginalPhoto.read(requireNotNull(appContext.reactContext), uri)
     }

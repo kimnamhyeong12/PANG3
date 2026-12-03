@@ -23,14 +23,14 @@ import AppGuideHost from './components/AppGuideHost';
 import LocalReportHost from './components/LocalReportHost';
 import { CustomAlertHost, showAlert } from './components/CustomAlert';
 import { colors } from './constants/design';
-import { endRouteSession, wasRouteSessionEnded } from './modules/kakao-navigation';
+import { endRouteSession, wasRouteSessionEnded, getInstallInviteToken, acknowledgeInstallInviteToken } from './modules/kakao-navigation';
 import AssignmentScreen from './screens/AssignmentScreen';
 import DashboardScreen from './screens/DashboardScreen';
 import DownloadScreen from './screens/DownloadScreen';
 import FieldActionScreen from './screens/FieldActionScreen';
 import GroupCreateScreen from './screens/GroupCreateScreen';
 import GroupInviteDialog from './components/GroupInviteDialog';
-import { groupInviteToken } from './utils/groupInviteLinks';
+import { pendingGroupInvite } from './utils/pendingGroupInvite';
 import GroupReportsScreen from './screens/GroupReportsScreen';
 import GroupScreen from './screens/GroupScreen';
 import GroupSettingsScreen from './screens/GroupSettingsScreen';
@@ -170,6 +170,7 @@ function AppContent() {
   const [mapSearchVisible, setMapSearchVisible] = useState(false);
   const [user, setUser] = useState(null);
   const [inviteToken, setInviteToken] = useState(null);
+  const pendingInvite = useRef(null);
   const [webNavigationRequest, setWebNavigationRequest] = useState(null);
   const navigationHandoffSeen = useRef(null);
   useEffect(() => {
@@ -177,11 +178,12 @@ function AppContent() {
     setWebNavigationRequest(null);
   }, [user?.userId]);
   useEffect(() => {
-    let active = true;
-    const receive = url => { const token = groupInviteToken(url); if (active && token) setInviteToken(token); };
-    Linking.getInitialURL().then(receive).catch(() => {});
-    const subscription = Linking.addEventListener('url', event => receive(event.url));
-    return () => { active = false; subscription.remove(); };
+    const pending = pendingGroupInvite({ storage: AsyncStorage, onChange: setInviteToken,
+      readInstallToken: getInstallInviteToken, acknowledgeInstallToken: acknowledgeInstallInviteToken });
+    pendingInvite.current = pending;
+    const subscription = Linking.addEventListener('url', event => pending.receive(event.url));
+    pending.restore(Linking.getInitialURL()).catch(() => {});
+    return () => { pending.dispose(); subscription.remove(); };
   }, []);
   const [selectedLocation, setSelectedLocation] = useState(null);
   const [actionType, setActionType] = useState(null);
@@ -1645,7 +1647,14 @@ function AppContent() {
             />
           )}
 
-        {user && inviteToken && <GroupInviteDialog key={`${user.userId}:${inviteToken}`} user={user} token={inviteToken} onClose={() => setInviteToken(null)} onJoined={async () => { await refreshAvailableGroups(); setInviteToken(null); go('groupHome'); }} />}
+        {user && inviteToken && <GroupInviteDialog key={`${user.userId}:${inviteToken}`} user={user} token={inviteToken}
+          onClose={() => pendingInvite.current?.clear(inviteToken).catch(() => {})}
+          onJoined={async result => {
+            const groups = await refreshAvailableGroups();
+            const joined = groups.find(group => Number(group.groupId) === Number(result.groupId));
+            if (joined) { await selectActiveGroup(joined); setGroupWorkspaceTab('dashboard'); }
+            if (await pendingInvite.current?.clear(inviteToken)) go(joined ? 'groupWorkspace' : 'groupHome');
+          }} />}
         {user && <LocalReportHost key={user.userId} />}
         <CustomAlertHost />
       </View>

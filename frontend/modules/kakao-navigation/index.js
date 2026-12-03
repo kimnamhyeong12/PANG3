@@ -6,6 +6,13 @@ const nativeModule = Platform.OS === 'android'
   ? requireOptionalNativeModule('KakaoNavigation')
   : null;
 
+export async function getInstallInviteToken() {
+  return nativeModule?.getInstallInviteToken ? nativeModule.getInstallInviteToken() : null;
+}
+export async function acknowledgeInstallInviteToken() {
+  await nativeModule?.acknowledgeInstallInviteToken?.();
+}
+
 const NativeNavigationView = nativeModule
   ? requireNativeViewManager('KakaoNavigation')
   : null;

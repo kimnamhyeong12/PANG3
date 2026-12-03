@@ -16,6 +16,7 @@ android {
 }
 
 dependencies {
+  implementation 'com.android.installreferrer:installreferrer:2.2'
   implementation 'androidx.exifinterface:exifinterface:1.4.1'
   implementation 'com.kakao.maps.open:android:2.15.2'
   implementation 'androidx.appcompat:appcompat:1.7.1'

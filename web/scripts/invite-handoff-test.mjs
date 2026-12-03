@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { inviteHandoff, INVITE_PACKAGE } from '../src/lib/inviteHandoff.js';
+const token='a'.repeat(43),listing=`https://play.google.com/store/apps/details?id=${INVITE_PACKAGE}`;
+const unpublished=inviteHandoff(token,'');
+assert.equal(unpublished.store,null);assert.equal(unpublished.app,`pang3://join?token=${token}`);assert.ok(!unpublished.intent.includes('fallback'));
+const published=inviteHandoff(token,listing),store=new URL(published.store);
+assert.equal(store.searchParams.get('id'),INVITE_PACKAGE);assert.equal(store.searchParams.get('referrer'),`pinwork_invite=${token}`);
+assert.ok(published.intent.includes(`S.browser_fallback_url=${encodeURIComponent(published.store)};end`));
+for(const url of ['https://evil.test/store/apps/details?id='+INVITE_PACKAGE,'http://play.google.com/store/apps/details?id='+INVITE_PACKAGE,listing+'other',listing.replace(INVITE_PACKAGE,'wrong')])assert.equal(inviteHandoff(token,url).store,null);
+for(const bad of ['',null,'abc',token+';end'])assert.equal(inviteHandoff(bad,listing),null);
+console.log('PASS: strict package/store validation, deferred invite referrer, intent fallback and unpublished listing');
