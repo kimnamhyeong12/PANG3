@@ -1120,6 +1120,7 @@ function AppContent() {
         {(screen === 'main' || screen === 'dashboard') && (
           <DashboardScreen
             user={user}
+            group={activeGroup}
             onBack={() => goBack('mapDirect')}
             onSettings={() => go('settings')}
           />
@@ -1131,7 +1132,7 @@ function AppContent() {
               activeGroup={activeGroup}
               tab={groupHomeTab}
               onTabChange={setGroupHomeTab}
-              overview={<DashboardScreen embedded user={user} onSettings={() => go('settings')} />}
+              overview={<DashboardScreen key={activeGroup?.groupId || 'none'} embedded user={user} group={activeGroup} onSettings={() => go('settings')} />}
               onBack={() =>
                 goBack('mapDirect')
               }
@@ -1186,6 +1187,10 @@ function AppContent() {
                 go('transfer');
               }}
               onSettings={() => go('groupSettings')}
+              onUpdatedGroup={next => {
+                const updated = {...activeGroup,...next};
+                rememberAvailableGroup(updated); selectActiveGroup(updated);
+              }}
               onLeaveGroup={handleLeaveGroup}
               // H5: 프로젝트 탭 '건별 보고서' — 그룹 보고서 화면과 같은 이동
               onEditReport={(report) => {

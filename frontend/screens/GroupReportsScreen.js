@@ -1,5 +1,6 @@
 import useLiveRevision from '../utils/useLiveRevision';
 import ReportFilters from '../components/ReportFilters';
+import ReportWorkStatus from '../components/ReportWorkStatus';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useScreenBackHandler } from '../utils/screenBack';
@@ -55,6 +56,7 @@ export default function GroupReportsScreen({ group, user, onBack, onOpenReport, 
           editLabel={Number(item.assigneeUserId) === Number(user.userId) ? '수정' : null} onEdit={() => onEditReport?.(item)}
           downloadable={ready} state={files.stateOf(item)} onDownload={() => download([item])}
           onOpenFolder={Platform.OS === 'android' ? files.openFolder : () => download([item])}>
+          <ReportWorkStatus report={item} />
           <Text style={styles.title}>{title}</Text>
           {!!item.roadAddress && item.roadAddress !== title && <Text style={styles.meta}>{item.roadAddress}</Text>}
           <Text style={styles.meta}>{item.assigneeName || '담당자 확인 불가'} · {recordDay(item.createdAt)}</Text>

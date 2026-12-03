@@ -6,6 +6,8 @@ import NoTeamNotice from './components/NoTeamNotice.jsx';
 import { LoadingScreen } from './components/Loading.jsx';
 import GroupLoadError from './components/GroupLoadError.jsx';
 import LoginPage from './pages/LoginPage.jsx';
+import RegisterPage from './pages/RegisterPage.jsx';
+import SocialSignupPage from './pages/SocialSignupPage.jsx';
 import GroupSelectPage from './pages/GroupSelectPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import TransferPage from './pages/TransferPage.jsx';
@@ -29,6 +31,7 @@ function RequireAuth() {
   const location = useLocation();
   if (loading) return <LoadingScreen label="로그인을 확인하고 있습니다…" />;
   if (error) return <div style={{ padding: 32 }}><p>{error}</p><button onClick={restore}>다시 연결하기</button></div>;
+  if (user?.socialProfilePending && location.pathname !== '/complete-profile') return <Navigate to="/complete-profile" replace state={{from:location.pathname}}/>;
   return user ? <Outlet /> : <Navigate to="/login" replace state={{ from: location.pathname }} />;
 }
 
@@ -48,10 +51,12 @@ export default function App() {
     <Routes>
       <Route path="/join/:token" element={<GroupJoinPage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<AccountRecoveryPage mode="forgot" />} />
       <Route path="/reset-password" element={<AccountRecoveryPage mode="reset" />} />
       <Route path="/verify-email" element={<AccountRecoveryPage mode="verify" />} />
       <Route element={<RequireAuth />}>
+        <Route path="/complete-profile" element={<SocialSignupPage />} />
         <Route path="/admin" element={<Navigate to="/admin/support" replace />} />
         <Route element={<AppLayout />}>
           <Route path="/admin/support" element={<SupportAdminPage />} />

@@ -108,7 +108,7 @@ public class AuthController {
         return Map.of("message", "로그인 세션을 해제했습니다.");
     }
 
-    private ResponseEntity<Map<String, Object>> tokenResponse(Map<String, Object> result, HttpServletRequest request) {
+    ResponseEntity<Map<String, Object>> tokenResponse(Map<String, Object> result, HttpServletRequest request) {
         var builder = ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store");
         if ("web".equals(request.getHeader("X-Auth-Client"))) {
             long remaining = Math.max(0, java.time.Duration.between(java.time.Instant.now(),

@@ -8,6 +8,8 @@ import { downloadReport, downloadReportHtml, fetchGroupReports } from '../api/re
 import { formatDate } from '../utils/format.js';
 import { IconReport } from '../components/Icons.jsx';
 import ReportDownloadButton from '../components/ReportDownloadButton';
+import StatusPill from '../components/StatusPill.jsx';
+import { reportWorkStatus } from '../../../frontend/utils/reportWorkStatus.js';
 import ErrorBlock from '../components/ErrorBlock.jsx';
 import { SkeletonLine } from '../components/Loading.jsx';
 import { errorMessage } from '../api/client.js';
@@ -63,6 +65,7 @@ function ReportCard({ report, downloading, disabled, onDownload }) {
           <IconReport size={20} />
         </span>
         <span className={`pill pill-${categoryTone(report.taskCategory)}`}>{report.taskCategory || '업무'}</span>
+        <StatusPill status={reportWorkStatus(report)} />
       </div>
       <div className="report-address" title={name}>{name}</div>
       {address && address !== name && <div className="report-detail" title={address}>{address}</div>}

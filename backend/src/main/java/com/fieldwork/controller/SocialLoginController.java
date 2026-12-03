@@ -17,7 +17,8 @@ public class SocialLoginController {
     private static final String CALLBACK_PAGE = loadCallbackPage();
     private final SocialLoginService social;
     private final SocialAccountService accounts;
-    public SocialLoginController(SocialLoginService social, SocialAccountService accounts) { this.social = social; this.accounts = accounts; }
+    private final AuthController auth;
+    public SocialLoginController(SocialLoginService social, SocialAccountService accounts, AuthController auth) { this.social = social; this.accounts = accounts; this.auth = auth; }
     @GetMapping("/providers") public Map<String, Boolean> providers() { return social.providers(); }
     @GetMapping("/identities") public java.util.List<String> identities() { return accounts.providers(CurrentUser.id()); }
     @PostMapping("/complete-profile") public ResponseEntity<Map<String, Object>> completeProfile(@RequestBody SocialAccountService.ProfileInput body) {
@@ -31,7 +32,13 @@ public class SocialLoginController {
     @PostMapping("/{provider}/link") public ResponseEntity<Map<String, Object>> link(@PathVariable String provider) { return result(social.start(provider, CurrentUser.id(), false)); }
     @PostMapping("/{provider}/verify") public ResponseEntity<Map<String, Object>> verify(@PathVariable String provider) { return result(social.start(provider, CurrentUser.id(), true)); }
     public record PollRequest(String flowId, String pollToken) {}
-    @PostMapping("/poll") public ResponseEntity<Map<String, Object>> poll(@RequestBody PollRequest body) { return result(social.poll(body.flowId(), body.pollToken())); }
+    @PostMapping("/poll") public ResponseEntity<Map<String, Object>> poll(@RequestBody PollRequest body, jakarta.servlet.http.HttpServletRequest request) {
+        Map<String, Object> value = social.poll(body.flowId(), body.pollToken());
+        // Use the same HttpOnly refresh cookie as password login. Never mutate
+        // the stored attempt: retrying a lost poll must return the same session.
+        if (value.containsKey("accessToken")) return auth.tokenResponse(new java.util.LinkedHashMap<>(value), request);
+        return result(value);
+    }
     @PostMapping("/cancel") public ResponseEntity<Map<String, Object>> cancel(@RequestBody PollRequest body) { social.cancel(body.flowId(), body.pollToken()); return result(Map.of("cancelled", true)); }
     @GetMapping(value = "/{provider}/callback", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> callback(@PathVariable String provider, @RequestParam(required = false) String state,

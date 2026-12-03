@@ -3,9 +3,10 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { isServerDown } from '../api/client.js';
 import { IconLogo } from '../components/Icons.jsx';
+import SocialLoginButtons from '../components/SocialLoginButtons.jsx';
 
 export default function LoginPage() {
-  const { user, login } = useAuth();
+  const { user, login, loginWithSocial } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from || '';
@@ -47,6 +48,7 @@ export default function LoginPage() {
           <span className="header-title">외근도우미</span>
         </div>
         {error && <p className="form-error">{error}</p>}
+        {location.state?.registered && <p role="status">회원가입이 완료되었습니다. 등록한 아이디로 로그인해 주세요.</p>}
         <div className="field">
           <label htmlFor="loginId">아이디</label>
           <input
@@ -73,7 +75,12 @@ export default function LoginPage() {
         <button type="submit" className="btn-primary" disabled={submitting}>
           {submitting ? '로그인 중…' : '로그인'}
         </button>
-        <Link to="/forgot-password">비밀번호 찾기</Link>
+        <div className="action-row"><Link to="/forgot-password">비밀번호 찾기</Link><Link to="/register" state={{from:destination}}>회원가입</Link></div>
+        <p className="field-hint">간편 로그인</p>
+        <SocialLoginButtons disabled={submitting} onLogin={async result=>{
+          const profile=await loginWithSocial(result);
+          if(profile)navigate(profile.socialProfilePending ? '/complete-profile' : destination,{replace:true,state:{from:destination}});
+        }}/>
       </form>
     </div>
   );

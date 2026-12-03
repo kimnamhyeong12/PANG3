@@ -68,6 +68,13 @@ public class GroupController {
                 stringValue(body.get("regionAdmCode")));
     }
 
+    @PatchMapping("/{groupId}/basics")
+    public Map<String, Object> updateGroupBasics(@PathVariable Long groupId, @RequestBody Map<String, Object> body) {
+        return groupService.updateGroupBasics(groupId, CurrentUser.require(body.get("leaderUserId")),
+                stringValue(body.get("name")), stringValue(body.get("regionSido")),
+                stringValue(body.get("regionSigungu")), stringValue(body.get("regionAdmCode")));
+    }
+
     @GetMapping("/{groupId}/members")
     public List<Map<String, Object>> getMembers(
             @PathVariable Long groupId,

@@ -59,7 +59,12 @@ export function AuthProvider({ children }) {
     webSession.logout().catch(() => {});
   }, []);
 
-  const value = useMemo(() => ({ user, login, logout, loading, error, restore, updateUser: (next) => setUser(previous => ({ ...previous, ...next })) }), [user, login, logout, loading, error, restore]);
+  const loginWithSocial = useCallback(async result => {
+    const profile = await webSession.loginWithSocialResult(result);
+    setUser(profile); return profile;
+  }, []);
+
+  const value = useMemo(() => ({ user, login, loginWithSocial, logout, loading, error, restore, updateUser: (next) => setUser(previous => ({ ...previous, ...next })) }), [user, login, loginWithSocial, logout, loading, error, restore]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

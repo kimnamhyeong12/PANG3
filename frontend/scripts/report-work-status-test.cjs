@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),babel=require('../node_modules/@babel/core');
+const m={exports:{}};const code=babel.transformFileSync(require.resolve('../utils/reportWorkStatus.js'),{configFile:false,babelrc:false,plugins:[require.resolve('../node_modules/@babel/plugin-transform-modules-commonjs')]}).code;
+new Function('module','exports',code)(m,m.exports);const {reportWorkStatus}=m.exports;
+assert.equal(reportWorkStatus({progressStatus:'working',taskStatus:'complete'}),'working');
+assert.equal(reportWorkStatus({progressStatus:'complete',taskStatus:'pending'}),'complete');
+assert.equal(reportWorkStatus({progressStatus:'pending',taskStatus:'complete'}),'pending');
+for(const status of ['done','completed','COMPLETE'])assert.equal(reportWorkStatus({progressStatus:status}),'complete');
+for(const status of ['working','progress','in_progress'])assert.equal(reportWorkStatus({taskStatus:status}),'working');
+assert.equal(reportWorkStatus({taskStatus:'pending'}),'pending');assert.equal(reportWorkStatus({}),'pending');
+console.log('PASS: report state snapshot overrides current visit state; aliases and legacy fallback');

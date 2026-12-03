@@ -107,11 +107,7 @@ public class GroupService {
             String regionSigungu,
             String regionAdmCode) {
         WorkGroup group = getGroup(groupId);
-        requireMember(group, leaderUserId);
-
-        if (group.isPersonal()) {
-            throw new RuntimeException("개인 업무공간의 활동지역은 계정 설정에서 변경해 주세요.");
-        }
+        requireBasicInfoEditor(group, leaderUserId);
         WorkRegion.validate(regionSido, regionSigungu);
         group.setRegionSido(regionSido.trim());
         group.setRegionSigungu(WorkRegion.normalizeSigungu(regionSido, regionSigungu));
@@ -122,6 +118,35 @@ public class GroupService {
                 saved.getLeader().getUserId().equals(leaderUserId) ? ROLE_LEADER : ROLE_MEMBER);
         result.put("message", "활동지역이 변경되었습니다.");
         return result;
+    }
+
+    @Transactional
+    public Map<String, Object> updateGroupBasics(Long groupId, Long leaderUserId, String name,
+            String regionSido, String regionSigungu, String regionAdmCode) {
+        WorkGroup group = getGroup(groupId);
+        requireBasicInfoEditor(group, leaderUserId);
+        if (name == null || name.trim().isEmpty() || name.trim().length() > 100) {
+            throw new IllegalArgumentException("그룹명은 1~100자로 입력해 주세요.");
+        }
+        WorkRegion.validateOptional(regionSido, regionSigungu);
+        String normalizedRegion = WorkRegion.normalizeSigungu(regionSido, regionSigungu);
+        group.setName(name.trim());
+        group.setRegionSido(regionSido == null ? "" : regionSido.trim());
+        group.setRegionSigungu(normalizedRegion);
+        group.setRegionAdmCode(regionSido != null && !regionSido.isBlank() && regionAdmCode != null
+                && regionAdmCode.matches("\\d{5}") ? regionAdmCode : "");
+        Map<String, Object> result = groupSummary(workGroupRepository.save(group), ROLE_LEADER);
+        result.put("message", "그룹 기본정보를 변경했습니다.");
+        return result;
+    }
+
+    private void requireBasicInfoEditor(WorkGroup group, Long userId) {
+        requireMember(group, userId);
+        if (group.isPersonal()) throw new IllegalArgumentException("개인 업무공간의 정보는 계정 설정에서 변경해 주세요.");
+        if (!group.getLeader().getUserId().equals(userId)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "그룹장만 기본정보를 변경할 수 있습니다.");
+        }
     }
 
     /**

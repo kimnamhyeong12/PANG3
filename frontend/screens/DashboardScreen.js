@@ -1,6 +1,6 @@
 import useLiveRevision from '../utils/useLiveRevision';
 import { apiFetch as fetch } from '../utils/auth';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ScreenHeader } from '../components/ui';
 import { colors, radius, shadow, spacing } from '../constants/design';
 import { groupApi } from '../utils/groupApi';
+import { dashboardTasksPath } from '../utils/dashboardScope';
 
 
 const STATUS_META = {
@@ -67,7 +68,7 @@ const normalizeStatus = (value) => {
     return 'complete';
   }
 
-  if (status === 'working') {
+  if (['working', 'progress', 'in_progress'].includes(status)) {
     return 'working';
   }
 
@@ -729,10 +730,12 @@ export const buildAnalytics = (
 export default function DashboardScreen({
   embedded = false,
   user,
+  group,
   onBack,
   onSettings,
 }) {
   const liveRevision = useLiveRevision(['tasks', 'transfers', 'support', 'applications']);
+  const loadRequest = useRef(0);
   const [
     locations,
     setLocations,
@@ -758,8 +761,10 @@ export default function DashboardScreen({
   const loadDashboard =
     useCallback(
       async () => {
+        const requestId = ++loadRequest.current;
+        const path = dashboardTasksPath(user?.userId, group?.groupId);
         if (
-          !user?.userId
+          !path
         ) {
           setLocations([]);
           setLoadError('');
@@ -772,8 +777,7 @@ export default function DashboardScreen({
           setLoading(true);
           setLoadError('');
 
-          const userId = encodeURIComponent(user.userId);
-          const locationData = await groupApi(`/api/locations?userId=${userId}`);
+          const locationData = await groupApi(path);
           const groupLocations = Array.isArray(locationData) ? locationData : [];
 
           const resolvedLocations =
@@ -881,10 +885,12 @@ export default function DashboardScreen({
               )
             );
 
+          if (requestId !== loadRequest.current) return;
           setLocations(
             resolvedLocations
           );
         } catch (error) {
+          if (requestId !== loadRequest.current) return;
           console.log(
             '대시보드 조회 실패:',
             error
@@ -897,16 +903,18 @@ export default function DashboardScreen({
 
           setLocations([]);
         } finally {
-          setLoading(false);
+          if (requestId === loadRequest.current) setLoading(false);
         }
       },
       [
         user?.userId,
+        group?.groupId,
       ]
     );
 
   useEffect(() => {
     loadDashboard();
+    return () => { loadRequest.current++; };
   }, [loadDashboard, liveRevision]);
 
   const analytics =
@@ -1033,10 +1041,10 @@ export default function DashboardScreen({
             false
           }
         >
-          {!user?.userId ? (
+          {!user?.userId || !group?.groupId ? (
             <MessageCard
-              title="로그인이 필요합니다"
-              message="로그인한 뒤 업무 통계를 확인해 주세요."
+              title={user?.userId ? '업무공간을 선택해 주세요' : '로그인이 필요합니다'}
+              message={user?.userId ? '개인 업무공간이나 그룹을 선택하면 해당 업무만 집계합니다.' : '로그인한 뒤 업무 통계를 확인해 주세요.'}
             />
           ) : loadError ? (
             <MessageCard

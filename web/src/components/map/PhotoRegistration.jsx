@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { gps } from 'exifr';
+import { api } from '../../api/client.js';
+import { assertVisitCapacity, DAILY_VISIT_LIMIT } from '../../../../frontend/utils/dailyVisitLimit.js';
 import { upload } from '../../api/uploads.js';
 import { addressAt, taskTypes } from '../../lib/mapRegistration.js';
 import { readPhotoDraft, writePhotoDraft } from '../../lib/photoDraft.js';
@@ -27,7 +29,7 @@ export default function PhotoRegistration({ user, groupId, onSaved, onBusyChange
     const files = [...e.target.files]; e.target.value = ''; if (lock.current || !files.length) return;
     lock.current = true; setBusy(true); setPhase('reading'); setError('');
     try {
-      const previous = fileMode.current ? [] : items; if (previous.length + files.length > 20) throw Error('사진은 최대 20장까지 선택할 수 있습니다.');
+      const previous = fileMode.current ? [] : items; if (previous.length + files.length > DAILY_VISIT_LIMIT) throw Error('사진은 최대 10장까지 선택할 수 있습니다.');
       const next = [...previous], seen = new Set(previous.map(i => i.sourceId));
       for (const file of files) {
         const sourceId = `${file.name}:${file.size}:${file.lastModified}`; if (seen.has(sourceId)) continue; seen.add(sourceId);
@@ -43,9 +45,13 @@ export default function PhotoRegistration({ user, groupId, onSaved, onBusyChange
   function change(id, patch) { setItems(old => old.map(i => i.id === id ? { ...i, ...patch } : i)); }
   async function save() {
     if (lock.current || result || !valid.length || valid.some(i => !i.name.trim())) return;
-    lock.current = true; setBusy(true); setPhase('uploading'); setError('');
+    lock.current = true; setBusy(true); setPhase('checking'); setError('');
     const outcome = { savedCount: 0, failures: [], unknownCount: 0, pendingCount: valid.length }, sentIds = []; uploaded.current = [];
     try {
+      const capacity = await api.get('/api/locations/daily-capacity', undefined, {timeoutMs:12000});
+      if (capacity?.limit !== DAILY_VISIT_LIMIT) throw Error('오늘 방문지 개수를 확인하지 못했습니다.');
+      assertVisitCapacity(capacity.count, valid.length);
+      setPhase('uploading');
       for (let index = 0; index < valid.length; index++) {
         if (!live.current) break;
         const item = valid[index];
@@ -70,7 +76,7 @@ export default function PhotoRegistration({ user, groupId, onSaved, onBusyChange
   return <div className="registration-flow app-photo-registration"><input type="file" hidden ref={input} accept="image/jpeg,image/png" multiple aria-label="등록할 사진" disabled={busy || !ready} onChange={choose} />
     {error && <p className="form-error" role="alert">{error}</p>}{busy && <p role="status">{phase === 'reading' ? '사진의 촬영 위치와 주소를 확인하고 있어요.' : `방문지 등록 중 · ${result?.savedCount || 0}/${valid.length}곳`}</p>}
     {!!items.length && <div className="app-sheet-heading"><strong>방문지 {valid.length}곳</strong><button className="text-button" disabled={busy || !!result || !ready} onClick={() => { fileMode.current = false; input.current.click(); }}>사진 추가</button></div>}
-    {!items.length && <SelectionEmpty icon="images-outline">등록할 사진을 선택해 주세요<small>최대 20장까지 선택할 수 있어요.</small></SelectionEmpty>}
+    {!items.length && <SelectionEmpty icon="images-outline">등록할 사진을 선택해 주세요<small>최대 10장까지 선택할 수 있어요.</small></SelectionEmpty>}
     {items.map(item => <article className="app-photo-row" key={item.id}><div className="app-photo-main"><img src={item.url} alt={item.file.name} /><div className="app-photo-details"><div className="app-sheet-heading"><strong>{located(item) ? '방문지 이름' : '위치정보 없음 · 등록 불가'}</strong><button className="icon-button" disabled={busy || !!result} aria-label={`${item.file.name} 제외`} onClick={() => setItems(old => old.filter(i => i.id !== item.id))}><AppIcon name="close" /></button></div>{located(item) && <><input className="input" aria-label={`${item.file.name} 방문지 이름`} placeholder="방문지명을 입력해 주세요" maxLength={255} value={item.name} disabled={busy || !!result} onChange={e => change(item.id, { name: e.target.value })} /><button className="text-button" disabled={busy || !!result} onClick={() => setEditingId(item.id)}>{item.coordinateSource === 'manual' ? '직접 지정한 위치 · 확인·변경' : '촬영 위치 확인됨 · 확인·변경'}</button></>}</div></div>{located(item) && <div className="app-task-chips">{taskTypes.map(task => <button key={task} aria-pressed={item.task === task} disabled={busy || !!result} onClick={() => change(item.id, { task: item.task === task ? '' : task })}>{task}</button>)}</div>}</article>)}
     {items.length ? <button className="btn-primary" disabled={busy || !ready || !!result || !valid.length || valid.some(i => !i.name.trim())} onClick={save}>{busy ? '등록 중…' : `방문지 ${valid.length}곳 등록`}</button> : <button className="btn-primary" disabled={busy || !ready} onClick={() => { fileMode.current = false; input.current.click(); }}>사진 선택</button>}
     {editing && <LocationPicker initialPoint={editing} onClose={() => setEditingId(null)} onPick={p => { change(editing.id, { ...p, coordinateSource: 'manual' }); setEditingId(null); }} />}

@@ -7,7 +7,7 @@ export function fetchGroupMembers(groupId, userId) {
 }
 
 // PATCH /api/groups/{groupId}/region { leaderUserId, regionSido, regionSigungu, regionAdmCode }
-// regionSigungu·regionAdmCode 필수. 백엔드는 요청자가 그룹 구성원인지만 확인한다(별도 리더 권한 검사 없음).
+// 기존 클라이언트용 활동지역 변경. 서버가 그룹장 권한을 검사한다.
 export function updateGroupRegion(groupId, { leaderUserId, regionSido, regionSigungu, regionAdmCode }) {
   return api.patch(`/api/groups/${groupId}/region`, { leaderUserId, regionSido, regionSigungu, regionAdmCode });
 }

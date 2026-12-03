@@ -13,7 +13,8 @@ export default function AppLayout() {
   const inboxPage = pathname === '/admin/support' || pathname === '/admin/facilities';
   const settingsPage = pathname === '/settings';
   const projectPage = pathname.startsWith('/projects');
-  const fixedWorkspace = mapPage || dashboardPage || inboxPage || settingsPage || projectPage || pathname.startsWith('/groups');
+  const reportPage = pathname.startsWith('/reports');
+  const fixedWorkspace = mapPage || dashboardPage || inboxPage || settingsPage || projectPage || reportPage || pathname.startsWith('/groups');
   return (
     <div className={`app-shell${fixedWorkspace ? ' app-shell-map' : ''}${menuOpen ? ' mobile-nav-open' : ''}`}>
       <Header onToggleMenu={fixedWorkspace ? () => setMenuOpen(v => !v) : undefined} menuOpen={menuOpen} />

@@ -24,6 +24,8 @@ import GroupLeaveButton from '../components/GroupLeaveButton';
 import { buildMemberColors, softMemberColor } from '../utils/memberColors';
 import { GroupProjectList } from './ProjectScreen';
 import GroupReportsScreen from './GroupReportsScreen';
+import GroupBasicInfo from '../components/GroupBasicInfo';
+import GroupMemberRemoveButton from '../components/GroupMemberRemoveButton';
 
 let lastProjectView = 'reports';
 
@@ -67,6 +69,7 @@ export default function GroupWorkspaceScreen({
   group,
   assignments,
   onRefresh,
+  onUpdatedGroup,
   onBack,
   tab = 'dashboard',
   onTabChange,
@@ -139,9 +142,7 @@ export default function GroupWorkspaceScreen({
 
   const members = detail?.members || group?.members || [];
   const groupName = detail?.groupName || group?.groupName || '그룹 선택';
-  const regionText = [detail?.regionSido || group?.regionSido || '', detail?.regionSigungu || group?.regionSigungu || '활동지역 미설정']
-    .filter(Boolean)
-    .join(' · ');
+
 
   const transferRows = useMemo(() => buildMemberTransferRows(members, sharedTasks), [members, sharedTasks]);
   const memberColors = useMemo(() => buildMemberColors(members, sharedTasks), [members, sharedTasks]);
@@ -252,9 +253,10 @@ export default function GroupWorkspaceScreen({
         <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {tab === 'settings' ? <>
           <View style={styles.card}>
-            <CardTitle icon="information-circle-outline" title="기본 정보" />
-            <InfoRow icon="pricetag" label="그룹명" value={groupName} />
-            <InfoRow icon="location" label="활동 지역" value={regionText} last />
+            <GroupBasicInfo group={detail || group} user={user} onSaved={async next => {
+              setDetail(previous => ({...previous,...next}));
+              await onUpdatedGroup?.(next);
+            }} />
           </View>
 
           <View style={styles.card}>
@@ -290,11 +292,9 @@ export default function GroupWorkspaceScreen({
                   const dotStyle = memberStatus === 'working' ? styles.dotYellow : memberStatus === 'scheduled' ? styles.dotBlue : styles.dotGray;
                   const textStyle = memberStatus === 'working' ? styles.textYellow : memberStatus === 'scheduled' ? styles.textBlue : styles.textGray;
                   return (
-                    <TouchableOpacity
+                    <View
                       key={member.userId || `${member.loginId}-${index}`}
                       style={[styles.memberRow, index > 0 && styles.divider]}
-                      activeOpacity={0.78}
-                      disabled
                     >
                       <View
                         style={[
@@ -308,7 +308,7 @@ export default function GroupWorkspaceScreen({
                       </View>
 
                       <View style={styles.memberInfo}>
-                        <Text style={styles.memberName}>{member.name || member.loginId}</Text>
+                        <Text style={styles.memberName} numberOfLines={1}>{member.name || member.loginId}</Text>
                       </View>
 
                       <View style={[styles.statusBadge, badgeStyle]}>
@@ -318,7 +318,12 @@ export default function GroupWorkspaceScreen({
                         </Text>
                       </View>
 
-                    </TouchableOpacity>
+                      <GroupMemberRemoveButton group={detail || group} user={user} member={member} onRemoved={async () => {
+                        setDetail(old => ({...old,members:(old?.members || members).filter(row => Number(row.userId) !== Number(member.userId))}));
+                        await loadSettings();
+                        try { await onRefresh?.(); } catch { /* The updated member list is retained. */ }
+                      }} />
+                    </View>
                   );
                 })}
               </View>
@@ -427,15 +432,6 @@ export default function GroupWorkspaceScreen({
   );
 }
 
-function InfoRow({ icon, label, value, last }) {
-  return (
-    <View style={[styles.infoRow, !last && styles.infoDivider]}>
-      <Ionicons name={icon} size={18} color={colors.primary} />
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue} numberOfLines={1}>{value}</Text>
-    </View>
-  );
-}
 
 function SettingSwitchRow({ icon, title, value, onValueChange, last }) {
   return (
@@ -510,7 +506,7 @@ const styles = StyleSheet.create({
     borderColor: '#FFFFFF',
   },
   avatarText: { color: colors.text, fontSize: 18, fontWeight: '900' },
-  memberInfo: { flex: 1 },
+  memberInfo: { flex: 1, minWidth:0 },
   memberName: { color: colors.text, fontSize: 13.5, fontWeight: '900' },
   statusBadge: {
     borderRadius: 999,
