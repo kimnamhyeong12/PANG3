@@ -63,13 +63,15 @@ jobs:
           npm install --prefix tmp/design-browser-tests --ignore-scripts --no-audit --no-fund playwright-core@1.65.1
           node tmp/design-browser-tests/node_modules/playwright-core/cli.js install --with-deps chromium
           node tools/design-verification/web-unsaved-test.cjs
-          node web/node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 15176 --strictPort > /tmp/pinwork-parity-preview.log 2>&1 &
+          node web/node_modules/vite/bin/vite.js preview web --host 127.0.0.1 --port 15176 --strictPort > /tmp/pinwork-parity-preview.log 2>&1 &
           preview_pid=$!
           trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:15176/login >/dev/null; then break; fi
+            if ! kill -0 "$preview_pid" 2>/dev/null; then cat /tmp/pinwork-parity-preview.log; exit 1; fi
             sleep 1
           done
+          curl --fail --silent http://127.0.0.1:15176/login >/dev/null || { cat /tmp/pinwork-parity-preview.log; exit 1; }
           export PLAYWRIGHT_MODULE="$GITHUB_WORKSPACE/tmp/design-browser-tests/node_modules/playwright-core"
           node web/scripts/app-web-parity-browser-test.cjs
           MAP_QA_URL=http://127.0.0.1:15176/groups node web/scripts/group-management-browser-test.cjs
