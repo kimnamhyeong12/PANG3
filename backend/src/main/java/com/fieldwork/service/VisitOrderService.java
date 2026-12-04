@@ -35,6 +35,11 @@ public class VisitOrderService {
         return recommend(start,visits,home,pinnedKey,mode,walkingKey,0L,"legacy",false);
     }
     public Map<String, Object> recommend(Map<String, Object> start, List<Map<String, Object>> visits,
+            Map<String, Object> home, String pinnedKey, String mode,
+            Long owner, String cacheScope, boolean guidanceStart) {
+        return recommend(start,visits,home,pinnedKey,mode,key,owner,cacheScope,guidanceStart);
+    }
+    public Map<String, Object> recommend(Map<String, Object> start, List<Map<String, Object>> visits,
             Map<String, Object> home, String pinnedKey, String mode, String walkingKey,
             Long owner, String cacheScope, boolean guidanceStart) {
         requirePoint(start);
@@ -57,12 +62,19 @@ public class VisitOrderService {
             result.put("basis","notRequired");result.put("algorithm","notRequired");
             result.put("notice","");result.put("totalCost",null);return result;
         }
+        // HTTP callers use the server credential; an omitted override must never disable walking lookup.
+        String providerKey = "walk".equals(mode) && walkingKey != null && !walkingKey.isBlank() ? walkingKey : key;
+        if ("walk".equals(mode) && (providerKey == null || providerKey.isBlank()))
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "도보 경로최적화의 서버 인증 설정이 누락되었습니다. 관리자에게 문의해 주세요.");
+        if ("walk".equals(mode)) return new WalkingCandidatePlanner(walkingClient, workers)
+                .recommend(start, pending, home, pinned, providerKey);
         double[][] costs;
         String basis="roadDuration", notice="";
         try {
             if (!("car".equals(mode) || "walk".equals(mode)) || n>("walk".equals(mode)?20:29))throw new IllegalStateException();
             costs=new VisitDurationMatrix(client,walkingClient,workers,durationCache)
-                .collect(start,pending,home,mode,"walk".equals(mode)?walkingKey:key,owner,cacheScope,guidanceStart);
+                .collect(start,pending,home,mode,providerKey,owner,cacheScope,guidanceStart);
         } catch(RuntimeException error) {
             basis="distance";
             notice="이동시간 비교를 사용할 수 없어 거리 기준으로 추천합니다.";

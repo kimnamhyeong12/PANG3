@@ -35,7 +35,7 @@ class VisitOrderServiceTest {
             server.verify();
         } finally { service.stop(); }
     }
-    @Test void walkingOrderUsesWalkingDurationsAndCachesThem() throws Exception {
+    @Test void walkingOrderUsesWalkingDurationsAndReturnsSelectedGeometry() throws Exception {
         VisitOrderService service=new VisitOrderService();
         var walking=org.springframework.test.util.ReflectionTestUtils.getField(service,"walkingClient");
         var http=(org.springframework.web.client.RestTemplate)org.springframework.test.util.ReflectionTestUtils.getField(walking,"http");
@@ -48,10 +48,10 @@ class VisitOrderServiceTest {
           });
         Map<String,Object> start=Map.of("lat",35,"lng",129),a=Map.of("id",1,"lat",35,"lng",129.001),b=Map.of("id",2,"lat",35,"lng",129.002);
         try {var result=service.recommend(start,List.of(a,b),null,null,"walk","synthetic");assertEquals(List.of(b,a),result.get("optimizedLocations"));assertEquals("roadDuration",result.get("basis"));
-          assertEquals(List.of(b,a),service.recommend(start,List.of(a,b),null,null,"walk","synthetic").get("optimizedLocations"));server.verify();
+          assertEquals(2,((List<?>)((Map<?,?>)result.get("walkingPlan")).get("legs")).size());server.verify();
         } finally {service.stop();}
     }
-    @Test void walkingRecommendationsSupportTwentyVisitsWithBoundedRequests() throws Exception {
+    @Test void walkingRecommendationsSupportTenVisitsWithBoundedRequests() throws Exception {
         VisitOrderService service=new VisitOrderService();
         var walking=org.springframework.test.util.ReflectionTestUtils.getField(service,"walkingClient");
         var http=(org.springframework.web.client.RestTemplate)org.springframework.test.util.ReflectionTestUtils.getField(walking,"http");
@@ -60,10 +60,10 @@ class VisitOrderServiceTest {
         var calls=new java.util.concurrent.atomic.AtomicInteger();
         server.expect(org.springframework.test.web.client.ExpectedCount.manyTimes(),org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo(org.hamcrest.Matchers.startsWith("https://dapi.kakao.com/v2/routing/walk?")))
           .andRespond(request->{calls.incrementAndGet();return walkingBatchResponse(request,(from,to)->10);});
-        List<Map<String,Object>> visits=new ArrayList<>();for(int i=1;i<=20;i++)visits.add(Map.of("id",i,"lat",35,"lng",129+i*0.001));
+        List<Map<String,Object>> visits=new ArrayList<>();for(int i=1;i<=10;i++)visits.add(Map.of("id",i,"lat",35,"lng",129+i*0.001));
         try {var result=service.recommend(Map.of("lat",35,"lng",129),visits,null,null,"walk","synthetic");
-          assertEquals("roadDuration",result.get("basis"));assertEquals(20,((List<?>)result.get("optimizedLocations")).size());assertTrue(calls.get()>=20 && calls.get()<=147,"20 visits stay below the shared provider request budget");server.verify();
-          visits.add(Map.of("id",21,"lat",35,"lng",129.021));assertEquals("distance",service.recommend(Map.of("lat",35,"lng",129),visits,null,null,"walk","synthetic").get("basis"));
+          assertEquals("roadDuration",result.get("basis"));assertEquals(10,((List<?>)result.get("optimizedLocations")).size());assertTrue(calls.get()>0 && calls.get()<=10,"five ten-stop candidates need at most ten requests");server.verify();
+          visits.add(Map.of("id",11,"lat",35,"lng",129.011));assertThrows(IllegalArgumentException.class,()->service.recommend(Map.of("lat",35,"lng",129),visits,null,null,"walk","synthetic"));
         } finally {service.stop();}
     }
     @Test void repeatedCoordinatesKeepTasksAndShareWalkingLegs() throws Exception {
@@ -75,9 +75,9 @@ class VisitOrderServiceTest {
         var body="{\"status\":\"OK\",\"route\":{\"properties\":{\"totalDistance\":100,\"totalTime\":10},\"legs\":[{\"steps\":[{\"path\":{\"points\":[[129,35],[129.001,35]]}}]}]}}";
         server.expect(org.springframework.test.web.client.ExpectedCount.manyTimes(),org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo(org.hamcrest.Matchers.startsWith("https://dapi.kakao.com/v2/routing/walk?")))
           .andRespond(request->{calls.incrementAndGet();return walkingBatchResponse(request,(from,to)->10);});
-        List<Map<String,Object>> visits=new ArrayList<>();for(int i=1;i<=20;i++)visits.add(Map.of("id",i,"lat",35,"lng",i%2==0?129.001:129.002));
+        List<Map<String,Object>> visits=new ArrayList<>();for(int i=1;i<=10;i++)visits.add(Map.of("id",i,"lat",35,"lng",i%2==0?129.001:129.002));
         try {var result=service.recommend(Map.of("lat",35,"lng",129),visits,null,null,"walk","synthetic");
-          assertEquals("roadDuration",result.get("basis"));assertEquals(20,((List<?>)result.get("optimizedLocations")).size());assertTrue(calls.get()<=4,"same directed legs are cached/shared, not requested for every task");server.verify();
+          assertEquals("roadDuration",result.get("basis"));assertEquals(10,((List<?>)result.get("optimizedLocations")).size());assertTrue(calls.get()<=10,"closed batches and repeated coordinates stay within the five-candidate bound");server.verify();
         } finally {service.stop();}
     }
     static org.springframework.http.client.ClientHttpResponse walkingBatchResponse(org.springframework.http.HttpRequest request,
@@ -90,9 +90,9 @@ class VisitOrderServiceTest {
         for(int i=0;i<xs.size()-1;i++) {
             int from=(int)Math.round((xs.get(i)-129)*1000),to=(int)Math.round((xs.get(i+1)-129)*1000);
             double value=seconds.applyAsDouble(from,to);total+=value;
-            legs.add(Map.of("properties",Map.of("time",value),"steps",List.of(Map.of("path",Map.of("points",List.of(List.of(129,35),List.of(129.001,35)))))));
+            legs.add(Map.of("properties",Map.of("time",value,"distance",100),"steps",List.of(Map.of("path",Map.of("points",List.of(List.of(xs.get(i),35),List.of(xs.get(i+1),35)))))));
         }
-        var body=Map.of("status","OK","route",Map.of("properties",Map.of("totalDistance",100,"totalTime",total),"legs",legs));
+        var body=Map.of("status","OK","route",Map.of("properties",Map.of("totalDistance",100*legs.size(),"totalTime",total),"legs",legs));
         var response=new org.springframework.mock.http.client.MockClientHttpResponse(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsBytes(body),org.springframework.http.HttpStatus.OK);
         response.getHeaders().setContentType(org.springframework.http.MediaType.APPLICATION_JSON);return response;
     }

@@ -90,14 +90,12 @@ class VisitDurationReuseTest {
     private static List<String> orderIds(Map<String,Object> result) {
         return ((List<Map<String,Object>>)result.get("optimizedLocations")).stream().map(row -> row.get("id").toString()).toList();
     }
-    @Test void nineWalkingStopsUseEighteenRequestsThenReuseTheMatrix() {
+    @Test void nineWalkingStopsUseBoundedCandidatesWithoutCollectingTheMatrix() {
         try (var f = new Fixture(new VisitDurationCache())) {
             var stops = visits(9);
             assertEquals("roadDuration", f.recommend(point(0), stops, "walk", false).get("basis"));
-            assertEquals(18, f.walk.get(), "81 directed walking legs are packed into eighteen requests");
+            assertTrue(f.walk.get()>0 && f.walk.get()<=10, "five candidates use at most ten provider requests");
             assertEquals(0, f.car.get());
-            f.recommend(point(0), stops, "walk", false);
-            assertEquals(18, f.walk.get(), "unchanged recommendation reuses the observed walking times");
         }
     }
     @Test void tenStopsTogetherUseElevenCarRequestsThenReuseTheMatrix() {
@@ -158,9 +156,10 @@ class VisitDurationReuseTest {
         try(var f=new Fixture(new VisitDurationCache(null,time))) {
             f.recommend(point(0),visits(5),"car",false);int before=f.car.get();
             f.recommend(point(0),visits(5),"walk",false);int walking=f.walk.get();
-            assertTrue(walking>0&&walking<=8,"25 walking legs are batched, not 25 calls");
+            assertTrue(walking>0&&walking<=5,"five five-stop candidates need at most five calls");
             time.advance(601);
-            f.recommend(point(0),visits(5),"walk",false);assertEquals(walking,f.walk.get());
+            var repeated=f.recommend(point(0),visits(5),"walk",false);
+            assertTrue(f.walk.get()-walking<=5);assertEquals("walkingCandidates",repeated.get("algorithm"));
             f.recommend(point(0),visits(5),"car",false);assertEquals(before,f.car.get());
             f.service.recommend(point(0),visits(2),null,null,"car","synthetic",8L,"workspace",false);
             assertEquals(before+3,f.car.get());
@@ -178,17 +177,17 @@ class VisitDurationReuseTest {
             } finally {callers.shutdownNow();}
         }
     }
-    @Test void walkingSequentialRegistrationKeepsTheWholeMatrixWithSmallBatches() {
+    @Test void walkingReoptimizationAfterRegistrationUsesBoundedCandidates() {
         Time time=new Time();
         try(var f=new Fixture(new VisitDurationCache(null,time))) {
-            for(int n=1;n<=20;n++) {
-                assertNotEquals("distance",f.recommend(point(0),visits(n),"walk",false).get("basis"));
+            for(int n=1;n<=10;n++) {
+                int before=f.walk.get();
+                var result=f.recommend(point(0),visits(n),"walk",false);
+                assertNotEquals("distance",result.get("basis"));
                 time.advance(601);
-                if(n==5)assertEquals(7,f.walk.get());
-                if(n==10)assertEquals(22,f.walk.get());
+                assertTrue(f.walk.get()-before<=10);
+                assertEquals(n,((List<?>)result.get("optimizedLocations")).size());
             }
-            assertEquals(77,f.walk.get(),"all 400 directed times are preserved across slow registrations");
-            f.recommend(point(0),visits(20),"walk",false);assertEquals(77,f.walk.get());
         }
     }
     @Test void incompleteBatchCannotPoisonAlreadyKnownTimes() {

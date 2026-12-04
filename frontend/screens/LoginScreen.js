@@ -36,7 +36,7 @@ export default function LoginScreen({ onLogin, onRegister }) {
         <View style={styles.brandRow}>
           <View style={styles.logo}><Ionicons name="navigate" size={24} color="#FFFFFF" /></View>
           <View>
-            <Text style={styles.brand}>외근도우미</Text>
+            <Text style={styles.brand}>핀워크</Text>
             <Text style={styles.brandSub}>현장업무 관리</Text>
           </View>
         </View>

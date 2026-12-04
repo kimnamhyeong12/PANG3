@@ -10,7 +10,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from || '';
-  const destination = from === '/admin/support' || from === '/admin' ? '/admin/support' : from === '/admin/facilities' || /^\/join\/[A-Za-z0-9_-]{43}$/.test(from) ? from : '/dashboard';
+  const destination = from === '/admin/support' || from === '/admin' ? '/admin/support' : from === '/support' || from === '/admin/facilities' || /^\/join\/[A-Za-z0-9_-]{43}$/.test(from) ? from : '/dashboard';
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
@@ -41,12 +41,12 @@ export default function LoginPage() {
   return (
     <div className="full-center">
       <form className="card login-card" onSubmit={onSubmit}>
-        <div className="login-brand">
+        <Link to="/" className="login-brand" aria-label="핀워크 홈으로">
           <div className="header-logo">
             <IconLogo size={18} />
           </div>
-          <span className="header-title">외근도우미</span>
-        </div>
+          <span className="header-title">핀워크</span>
+        </Link>
         {error && <p className="form-error">{error}</p>}
         {location.state?.registered && <p role="status">회원가입이 완료되었습니다. 등록한 아이디로 로그인해 주세요.</p>}
         <div className="field">

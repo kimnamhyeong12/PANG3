@@ -25,38 +25,76 @@ function hooks(file, extra, props) {
     createElement(type,props,...children) {return {type,props:{...props,children}};},
   };
   const module = load(file,{react,'react-native':{
-    ...Object.fromEntries(['ActivityIndicator','Modal','StatusBar','Text','TouchableOpacity','View'].map(name=>[name,name])),
+    ...Object.fromEntries(['ActivityIndicator','Modal','ScrollView','StatusBar','Text','TouchableOpacity','View'].map(name=>[name,name])),
     StyleSheet:nativeStyleSheet,AccessibilityInfo:{isReduceMotionEnabled:async()=>true},
   },'../constants/design':{colors:{}},...extra});
   const render=()=>{cursor=0;tree=module.default(props);const pending=effects;effects=[];pending.forEach(effect=>effect());};
-  const nodes=(node=tree)=>!node||typeof node!=='object'?[]:[node,...(node.props?.children||[]).flat(Infinity).flatMap(child=>nodes(child))];
-  render();return {render,nodes,one:type=>nodes().find(node=>node.type===type),cleanup:()=>slots.forEach(slot=>slot?.cleanup?.())};
+  const nodes=node=>!node||typeof node!=='object'?[]:[node,...(node.props?.children||[]).flat(Infinity).flatMap(child=>nodes(child))];
+  render();return {render,nodes:()=>nodes(tree),one:type=>nodes(tree).find(node=>node.type===type),cleanup:()=>slots.forEach(slot=>slot?.cleanup?.())};
 }
 async function settle(){for(let i=0;i<12;i++)await Promise.resolve();}
 (async()=>{
   const storageModule=load('components/onboarding/storage.js',{});
-  const writes=[],saved=new Map([['pinwork:onboarding:v1','seen']]);
-  const storage={getItem:async key=>saved.get(key),setItem:async(key,value)=>{saved.set(key,value);writes.push([key,value]);}};
+  const writes=[],saved=new Map();
+  const storage={getItem:async key=>saved.get(key),getAllKeys:async()=>[...saved.keys()],setItem:async(key,value)=>{saved.set(key,value);writes.push([key,value]);}};
   const hostProps={userId:null,children:open=>({type:'App',props:{open}})};
   const host=hooks('components/AppGuideHost.js',{
     '@react-native-async-storage/async-storage':storage,'./OnboardingGuide':{default:'Guide',__esModule:true},'./onboarding/storage':storageModule,
   },hostProps);
-  assert.ok(host.one('App'),'login must remain available before onboarding');
-  await settle();host.render();assert.equal(host.one('Guide'),undefined);
-  hostProps.userId=101;host.render();await settle();host.render();assert.ok(host.one('Guide'),'new account must see the guide even when this device has seen it');
+  assert.equal(host.one('App'),undefined,'authentication must not mount before the first intro is checked');
+  await settle();host.render();assert.ok(host.one('Guide'),'first launch shows the guide before any account exists');
+  assert.equal(host.one('App'),undefined);assert.equal(typeof host.one('Guide').props.onLogin,'function');
   host.one('Guide').props.onFinish();host.render();await settle();assert.ok(host.one('App'));assert.equal(host.one('Guide'),undefined);
-  assert.deepEqual(writes,[[storageModule.guideSeenKey(101),'seen']]);
+  assert.deepEqual(writes,[[storageModule.welcomeSeenKey,'seen']]);
   host.one('App').props.open();host.render();assert.ok(host.one('App'));assert.ok(host.one('Guide'));
   host.one('Guide').props.onFinish();host.render();assert.ok(host.one('App'));assert.equal(host.one('Guide'),undefined);assert.equal(writes.length,1);
   hostProps.userId=null;host.render();await settle();host.render();assert.equal(host.one('Guide'),undefined);
-  hostProps.userId=102;host.render();await settle();host.render();assert.ok(host.one('Guide'),'a second newly registered account must get its own guide');
-  host.one('Guide').props.onFinish();host.render();await settle();assert.equal(writes[1][0],storageModule.guideSeenKey(102));
+  hostProps.userId=102;host.render();await settle();host.render();assert.equal(host.one('Guide'),undefined,'account changes do not repeat a pre-login introduction');
   hostProps.userId=103;host.render();hostProps.userId=101;host.render();await settle();host.render();assert.equal(host.one('Guide'),undefined,'stale account reads must not reopen the guide');
   host.cleanup();
   const restarted=hooks('components/AppGuideHost.js',{'@react-native-async-storage/async-storage':storage,'./OnboardingGuide':{default:'Guide',__esModule:true},'./onboarding/storage':storageModule},{userId:101,children:open=>({type:'App',props:{open}})});
   await settle();restarted.render();assert.ok(restarted.one('App'));assert.equal(restarted.one('Guide'),undefined);restarted.cleanup();
   const broken={getItem:async()=>{throw Error('read');},setItem:async()=>{throw Error('write');}};
-  assert.equal(await storageModule.hasSeenGuide(broken,101),false);await storageModule.markGuideSeen(broken,101);
+  assert.equal(await storageModule.hasSeenWelcome(broken),false);await storageModule.markWelcomeSeen(broken);
+  assert.equal(await storageModule.hasSeenWelcome({getItem:async key=>key==='pinwork:onboarding:v1'?'seen':null}),true);
+  assert.equal(await storageModule.hasSeenWelcome({getAllKeys:async()=>['pinwork:onboarding:v2:user:99'],getItem:async key=>key==='pinwork:onboarding:v2:user:99'?'seen':null}),true,'old account-based completion migrates without replay');
+  const offerModule=load('utils/subscriptionOffer.js',{});
+  const offerProps={userId:null,children:open=>({type:'App',props:{open}})};
+  const offers=hooks('components/SubscriptionIntroHost.js',{'@react-native-async-storage/async-storage':storage,
+    '../screens/SubscriptionScreen':{default:'Subscription',__esModule:true},'../utils/subscriptionOffer':offerModule},offerProps);
+  await settle();offers.render();assert.ok(offers.one('App'));assert.equal(offers.one('Subscription'),undefined);
+  offerProps.userId=101;offers.render();assert.equal(offers.one('App'),undefined,'no map or feature guide may flash while checking the notice');
+  await settle();offers.render();assert.ok(offers.one('Subscription'));assert.equal(offers.one('App'),undefined);
+  offers.one('Subscription').props.onClose();offers.render();await settle();assert.ok(offers.one('App'));
+  assert.equal(saved.get(offerModule.subscriptionNoticeKey(101)),'seen');
+  assert.equal(offerModule.subscriptionOffer.billingReady,false);
+  assert(writes.every(([key])=>key===storageModule.welcomeSeenKey||key===offerModule.subscriptionNoticeKey(101)),'dismissing an offer must not create trial or entitlement data');
+  offers.one('App').props.open();offers.render();assert.ok(offers.one('Subscription'));
+  offers.one('Subscription').props.onClose();offers.render();
+  offerProps.userId=102;offers.render();await settle();offers.render();assert.ok(offers.one('Subscription'),'another account gets its own subscription notice');
+  offerProps.userId=null;offers.render();assert.ok(offers.one('App'));assert.equal(offers.one('Subscription'),undefined);
+  offerProps.userId=103;offers.render();offerProps.userId=101;offers.render();await settle();offers.render();assert.equal(offers.one('Subscription'),undefined,'stale account checks cannot open another account notice');
+  offers.cleanup();
+  let closes=0,back;
+  const screen=hooks('screens/SubscriptionScreen.js',{
+    'react-native-safe-area-context':{SafeAreaProvider:'SafeAreaProvider',SafeAreaView:'SafeAreaView'},
+    '@expo/vector-icons':{Ionicons:'Icon'},'../utils/subscriptionOffer':offerModule,
+    '../utils/screenBack':{useScreenBackHandler:handler=>{back=handler;}},
+  },{onClose:()=>closes++});
+  const allText=()=>screen.nodes().filter(node=>node.type==='Text').flatMap(node=>node.props.children).filter(value=>typeof value==='string'||typeof value==='number').join(' ');
+  assert.match(allText(),/2,900원/);assert.match(allText(),/매월 자동 갱신/);assert.match(allText(),/Google Play에서 언제든 해지/);
+  const buttonWithText=text=>screen.nodes().find(node=>node.type==='TouchableOpacity'&&node.props.children.some(child=>child?.props?.children?.includes(text)));
+  assert.equal(buttonWithText('지금은 둘러보기'),undefined);
+  assert.equal(screen.one('Modal').props.visible,false);
+  buttonWithText('일 무료체험 시작하기').props.onPress();
+  screen.render();assert.equal(screen.one('Modal').props.visible,true);assert.match(allText(),/무료체험이나 결제가 시작되지 않아요/);assert.equal(closes,0);
+  back();screen.render();assert.equal(screen.one('Modal').props.visible,false);
+  buttonWithText('구매 복원').props.onPress();screen.render();assert.match(allText(),/현재는 구매 내역을 조회하거나 구독을 복원하지 않아요/);
+  screen.one('Modal').props.onRequestClose();screen.render();assert.equal(screen.one('Modal').props.visible,false);
+  buttonWithText('구독 안내').props.onPress();
+  screen.render();assert.equal(screen.one('Modal').props.visible,true);
+  back();screen.render();assert.equal(screen.one('Modal').props.visible,false);assert.equal(closes,0);
+  back();assert.equal(closes,1);screen.cleanup();
   let finishes=0,backScripts=[];
   const guide=hooks('components/OnboardingGuide.js',{
     'react-native-safe-area-context':{SafeAreaProvider:'SafeAreaProvider',SafeAreaView:'SafeAreaView'},
@@ -73,5 +111,5 @@ async function settle(){for(let i=0;i<12;i++)await Promise.resolve();}
   message({channel:'pinwork-onboarding-v1',type:'page',page:2});guide.one('Modal').props.onRequestClose();assert.equal(backScripts.length,1);assert.equal(finishes,0);
   message({channel:'pinwork-onboarding-v1',type:'page',page:0});guide.one('Modal').props.onRequestClose();assert.equal(finishes,1);
   message({channel:'pinwork-onboarding-v1',type:'finish',reason:'complete'});assert.equal(finishes,1,'dismissal must be idempotent');guide.cleanup();
-  console.log('Onboarding native checks passed: first launch, persisted dismissal, restart, settings replay, storage failures, reduced motion, bridge validation, Android back and duplicate dismissal.');
+  console.log('Onboarding and subscription flow passed: intro before auth, login before offer, no map flash, notice-only dismissal, migration, replay, account isolation, safe storage failures and guide controls.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

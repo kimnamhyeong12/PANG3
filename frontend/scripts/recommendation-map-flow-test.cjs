@@ -67,5 +67,14 @@ async function solve(app) {
   const saved = ids(app), count = app.orderRequests.length;
   app.find('TouchableOpacity', '안내 종료').props.onPress();app.alerts.at(-1)[2].find(button => button.text === '안내 종료').onPress();app.render();await app.settle();
   assert.deepEqual(ids(app), saved);assert.equal(app.orderRequests.length, count, 'guidance start/stop do not solve');
-  console.log('Manual optimization flow passed: explicit requests, cache, additions, completion/undo, latest origin, stale cancellation and guidance stability');
+  const failed = createScreen(); failed.props.locations = [visit(1), visit(2)]; failed.render();
+  failed.find('MapCanvas').props.onCurrentLocationChange({ lat: 35, lng: 129 }); failed.render(); await failed.settle();
+  const attempt = await solve(failed);
+  const message = '도보 경로최적화의 서버 인증 설정이 누락되었습니다. 관리자에게 문의해 주세요.';
+  attempt.pending.resolve({ ok: false, json: async () => ({ message }) });
+  await attempt.promise; await failed.settle();
+  assert.equal(failed.alerts.at(-1)[0], '경로최적화 실패');
+  assert.equal(failed.alerts.at(-1)[1], message, 'server configuration errors reach the user');
+  assert.deepEqual(ids(failed), [1, 2], 'an error never installs a distance fallback order');
+  console.log('Manual optimization flow passed: explicit requests, cache, additions, completion/undo, latest origin, stale cancellation, guidance stability and server error messages');
 })().catch(error => { console.error(error); process.exitCode = 1; });

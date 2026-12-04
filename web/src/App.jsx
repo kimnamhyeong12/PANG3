@@ -6,6 +6,8 @@ import NoTeamNotice from './components/NoTeamNotice.jsx';
 import { LoadingScreen } from './components/Loading.jsx';
 import GroupLoadError from './components/GroupLoadError.jsx';
 import LoginPage from './pages/LoginPage.jsx';
+import LandingPage from './pages/LandingPage.jsx';
+import SupportPage from './pages/SupportPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import SocialSignupPage from './pages/SocialSignupPage.jsx';
 import GroupSelectPage from './pages/GroupSelectPage.jsx';
@@ -49,6 +51,7 @@ function RequireGroup() {
 export default function App() {
   return (
     <Routes>
+      <Route path="/" element={<LandingPage />} />
       <Route path="/join/:token" element={<GroupJoinPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
@@ -56,6 +59,7 @@ export default function App() {
       <Route path="/reset-password" element={<AccountRecoveryPage mode="reset" />} />
       <Route path="/verify-email" element={<AccountRecoveryPage mode="verify" />} />
       <Route element={<RequireAuth />}>
+        <Route path="/support" element={<SupportPage />} />
         <Route path="/complete-profile" element={<SocialSignupPage />} />
         <Route path="/admin" element={<Navigate to="/admin/support" replace />} />
         <Route element={<AppLayout />}>

@@ -102,3 +102,7 @@
 .facility-status-reviewing,.facility-status-needs_info{background:var(--navy-soft);color:var(--navy)}
 @media(max-width:850px){.app-main-inbox{padding:14px}.app-main-inbox .support-workspace{grid-template-columns:1fr;grid-template-rows:minmax(150px,.65fr) minmax(0,1.35fr);gap:14px}.support-detail-scroll{padding:20px}.support-list-toolbar{min-height:60px}.support-list-item{padding:14px 16px}.support-pagination{padding:10px 14px}.facility-review-evidence img{height:200px}}
 @media(max-width:520px){.facility-approval-fields{grid-template-columns:1fr}.facility-detail-heading h2{font-size:19px}.facility-metadata{padding:14px}.facility-metadata>div{gap:10px}.facility-metadata dt{width:66px}.support-inbox-toolbar{padding:10px;gap:6px}.support-inbox-toolbar button{font-size:12px;padding:8px 10px}.support-detail-scroll{padding:16px}}
+.public-support{max-width:960px;margin:auto;padding:30px 24px 60px}
+.public-support>header{display:flex;align-items:center;justify-content:space-between;margin-bottom:30px;padding-bottom:20px;border-bottom:1px solid var(--border);gap:20px}
+.public-support>header>a:first-child{font-size:24px;font-weight:800;color:var(--navy)}
+.public-support>header>a:last-child{font-size:13px;color:var(--text-soft)}

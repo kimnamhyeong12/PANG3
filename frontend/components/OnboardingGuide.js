@@ -5,7 +5,7 @@ import { WebView } from 'react-native-webview';
 import { colors } from '../constants/design';
 import { createGuideDocument } from './onboarding/document';
 
-export default function OnboardingGuide({ onFinish }) {
+export default function OnboardingGuide({ onFinish, onLogin }) {
   const view = useRef(null), finished = useRef(false), page = useRef(0);
   const [reducedMotion, setReducedMotion] = useState(null);
   const [loaded, setLoaded] = useState(false), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
@@ -47,6 +47,9 @@ export default function OnboardingGuide({ onFinish }) {
         {failed ? <><Text style={styles.message}>가이드를 불러오지 못했어요.</Text><TouchableOpacity style={styles.action} accessibilityRole="button" onPress={() => { page.current = 0; setLoaded(false); setFailed(false); setAttempt(value => value + 1); }}><Text style={styles.actionText}>다시 시도</Text></TouchableOpacity></> : <ActivityIndicator color={colors.primary} accessibilityLabel="가이드를 준비하고 있어요" />}
         <TouchableOpacity style={styles.action} accessibilityRole="button" onPress={finish}><Text style={styles.actionText}>건너뛰기</Text></TouchableOpacity>
       </View>}
+      {onLogin && <TouchableOpacity style={styles.login} accessibilityRole="button" onPress={finish}>
+        <Text style={styles.loginText}>이미 계정이 있어요 · 로그인</Text>
+      </TouchableOpacity>}
     </SafeAreaView></SafeAreaProvider>
   </Modal>;
 }
@@ -57,4 +60,6 @@ const styles = StyleSheet.create({
   message: { color: colors.textSoft, fontSize: 14 },
   action: { minHeight: 44, minWidth: 100, alignItems: 'center', justifyContent: 'center' },
   actionText: { color: colors.primary, fontSize: 14, fontWeight: '700' },
+  login: { minHeight:44, alignItems:'center', justifyContent:'center', paddingHorizontal:20 },
+  loginText: { color:colors.textSoft, fontSize:13, fontWeight:'600' },
 });

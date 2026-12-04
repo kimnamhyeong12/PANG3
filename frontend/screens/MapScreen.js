@@ -48,6 +48,7 @@ import { remainingRouteProgress, routeCompletion, routeTrafficRail } from '../ut
 import { locationKey } from '../utils/routeSession';
 import { hasVisitCoordinates, visitDistance, numberVisitOrder, selectFirstVisitOrder, visitSetKey } from '../utils/visitOrder';
 import { stableVisitOrder } from '../utils/recommendationReuse';
+import { createWalkingRouteCache, reuseWalkingRoute, rememberWalkingRoute } from '../utils/walkingRouteReuse';
 import { assertVisitCapacity } from '../utils/dailyVisitLimit';
 // 엑셀,csv 데이터 업로드
 import BulkUploadModal from '../components/BulkUploadModal';
@@ -109,7 +110,8 @@ const cleanLocation = (loc, fallbackName = '위치') => {
   if (!loc) return null;
 
   return {
-    id: loc.id ?? null,
+    id: loc.id ?? loc.taskId ?? null,
+    isReturnLocation: loc.isReturnLocation === true,
     detailAddress: loc.detailAddress || fallbackName,
     roadAddress: loc.roadAddress || '',
     lat: Number(loc.lat ?? loc.latitude),
@@ -1144,13 +1146,18 @@ function NormalMapScreen({
     return `${Math.round(meters)}m`;
   };
 
-  const fetchRouteSegment = async (startLocation, endLocation, mode, allowMultiple = multiArrival) => {
+  const walkingRoutes = useRef(null);
+  const fetchRouteSegment = async (startLocation, endLocation, mode, allowMultiple = multiArrival, forceWalking = false) => {
     if (mode === 'car') {
       const segment = await previewSdkRoute({ startLat: Number(startLocation.lat), startLng: Number(startLocation.lng),
         lat: Number(endLocation.lat), lng: Number(endLocation.lng), name: endLocation.detailAddress || endLocation.name || '방문지',
         address: endLocation.roadAddress || '', routePriority: 'TIME', multiArrival: allowMultiple });
       return { segment: { ...segment, mode, fromName: '현재 위치', toName: endLocation.detailAddress || '목적지' },
         totalDuration: segment.totalDuration };
+    }
+    if (!forceWalking) {
+      const reused = reuseWalkingRoute(walkingRoutes.current, scopeKey, locations || [], koreaDay(), startLocation, endLocation);
+      if (reused) return reused;
     }
     const res = await fetch(`${API_BASE_URL}/api/routes/segment`, {
       method: 'POST',
@@ -1162,7 +1169,7 @@ function NormalMapScreen({
     const data = JSON.parse(text);
     const segment = data.segments?.[0];
     if (!segment) throw new Error('구간 경로 정보가 없습니다.');
-    return {
+    const result = {
       segment: {
         ...segment,
         mode,
@@ -1173,6 +1180,9 @@ function NormalMapScreen({
       },
       totalDuration: Number(data.totalDuration ?? segment.totalDuration ?? segment.duration ?? 0) || 0,
     };
+    if (workspaceScopeRef.current === scopeKey) walkingRoutes.current = rememberWalkingRoute(
+      walkingRoutes.current, scopeKey, locations || [], koreaDay(), startLocation, endLocation, result);
+    return result;
   };
 
   const scopeKey = `${user?.userId}:${activeGroup?.groupId}:${locationScope}`;
@@ -1197,6 +1207,7 @@ function NormalMapScreen({
   const savedRouteOnlyRef = useRef(false);
   useEffect(() => {
     workspaceScopeRef.current = scopeKey;
+    walkingRoutes.current = null;
     resumedRouteRef.current = null;
     savedRouteOnlyRef.current = false;
     orderSetRef.current = null;
@@ -1256,7 +1267,11 @@ function NormalMapScreen({
           body: JSON.stringify({ currentLocation: origin, locations: pending, returnLocation: recommendationReturn,
             pinnedKey: recommendationPinnedKey, transportMode, cacheScope: scopeKey, guidanceStart: true }),
         });
-        if (!response.ok) throw new Error('경로최적화를 완료하지 못했습니다. 다시 눌러 주세요.');
+        if (!response.ok) {
+          const failure = await response.json().catch(() => null);
+          throw new Error(typeof failure?.message === 'string' && failure.message
+            ? failure.message : '경로최적화를 완료하지 못했습니다. 다시 눌러 주세요.');
+        }
         result = await response.json();
       }
       if (request !== optimizationRequest.current.version || controller.signal.aborted) return;
@@ -1267,6 +1282,7 @@ function NormalMapScreen({
       // Reuse never moves the circle's center. Only a successful new calculation
       // establishes a new origin, so repeated short moves cannot drift the radius.
       if (!reuse) optimizationCache.current.set(cacheKey, { origin, result });
+      if (transportMode === 'walk') walkingRoutes.current = createWalkingRouteCache(result.walkingPlan, scopeKey, locations || [], koreaDay());
       if (optimizationCache.current.size > 20) optimizationCache.current.delete(optimizationCache.current.keys().next().value);
       setLocations?.(rows => {
         const latest = Array.isArray(rows) ? rows : locations || [];
@@ -1552,7 +1568,7 @@ function NormalMapScreen({
     const targetKey = locationKey(activeTarget);
     const request = ++guideRequestRef.current;
     try {
-      const result = await fetchRouteSegment(cleanLocation(position), cleanLocation(activeTarget), mode);
+      const result = await fetchRouteSegment(cleanLocation(position), cleanLocation(activeTarget), mode, multiArrival, true);
       if (request !== guideRequestRef.current) return;
       setRouteSegments([{ ...result.segment, destinationKey: targetKey }]);
       setRoadPath(result.segment.path || []);

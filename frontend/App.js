@@ -20,6 +20,7 @@ import { API_BASE_URL } from './utils/api';
 
 import AppErrorBoundary from './components/AppErrorBoundary';
 import AppGuideHost from './components/AppGuideHost';
+import SubscriptionIntroHost from './components/SubscriptionIntroHost';
 import LocalReportHost from './components/LocalReportHost';
 import { CustomAlertHost, showAlert } from './components/CustomAlert';
 import { colors } from './constants/design';
@@ -93,10 +94,10 @@ const isTodayWork = (item) => {
 };
 
 export default function App() {
-  return <AppErrorBoundary><AppContent /></AppErrorBoundary>;
+  return <AppErrorBoundary><AppGuideHost>{onShowGuide => <AppContent onShowGuide={onShowGuide} />}</AppGuideHost></AppErrorBoundary>;
 }
 
-function AppContent() {
+function AppContent({ onShowGuide }) {
   const [screen, setScreen] = useState('login');
   const [groupHomeTab, setGroupHomeTab] = useState('groups');
   const exitConfirmation = useRef(createExitConfirmation());
@@ -1090,7 +1091,7 @@ function AppContent() {
     <CustomAlertHost />
   </SafeAreaView></SafeAreaProvider>;
   return (
-    <AppGuideHost userId={user?.userId}>{onShowGuide => (
+    <SubscriptionIntroHost userId={user?.userId}>{onShowSubscription => (
     <SafeAreaProvider>
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View
@@ -1431,6 +1432,7 @@ function AppContent() {
               user={user}
               activeGroup={activeGroup}
               onShowGuide={onShowGuide}
+              onShowSubscription={onShowSubscription}
               onBack={() => goBack('mapDirect')}
               onUpdatedUser={setUser}
               onLogout={handleLogout}
@@ -1665,7 +1667,7 @@ function AppContent() {
       </View>
     </SafeAreaView>
     </SafeAreaProvider>
-    )}</AppGuideHost>
+    )}</SubscriptionIntroHost>
   );
 }
 

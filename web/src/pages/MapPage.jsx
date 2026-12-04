@@ -19,6 +19,7 @@ import { personalGroup } from './GroupsPage.jsx';
 import { addressAt, koreaDay, validCoordinates } from '../lib/mapRegistration.js';
 import { applyVisitRecommendation, recommendationPayload, routeContext } from '../lib/visitRecommendations.js';
 import { coordinateInput } from '../../../frontend/utils/coordinateInput.js';
+import { createWalkingRouteCache, reuseWalkingRoute, rememberWalkingRoute } from '../../../frontend/utils/walkingRouteReuse.js';
 import { assignmentKey, splitWorkPlan } from '../../../frontend/utils/workPlan.js';
 import { visitDistance } from '../../../frontend/utils/visitOrder.js';
 const METHODS = [['pick', '지도 선택', 'map-outline'], ['public', '공공시설물', 'business-outline'], ['project', '프로젝트', 'folder-outline'], ['excel', '엑셀 등록', 'grid-outline'], ['photo', '사진 등록', 'image-outline'], ['workplace', '근무지', 'home-outline']];
@@ -87,7 +88,7 @@ function MapWorkspace() {
   // Recompute on a material position change without requesting on every GPS jitter.
   const basisKey = JSON.stringify([context.source, context.origin && Math.round(context.origin.lat * 1000), context.origin && Math.round(context.origin.lng * 1000), context.home]);
   const orderKey = JSON.stringify([membership, mode, context.home, groupId, user.userId, day]);
-  const optimizationCache = useRef(new Map()), optimizationFlight = useRef(null);
+  const optimizationCache = useRef(new Map()), optimizationFlight = useRef(null), walkingRoutes = useRef(null);
   const currentPlanKey = useRef(planKey); currentPlanKey.current = planKey;
   const visits = useMemo(() => applyVisitRecommendation(plan.map, routeEnabled && optimized?.key === orderKey ? optimized.locations : []), [plan.map, routeEnabled, optimized, orderKey]);
   const target = selected === 'workplace' ? workplace : visits.find(t => t.taskId === selected);
@@ -103,13 +104,21 @@ function MapWorkspace() {
       setPreview({ key: previewKey, status: 'ready', path: [], distance: 0, duration: 0 }); return;
     }
     setPreview({ key: previewKey, status: 'loading' });
-    api.post('/api/routes/segment', { start: previewOrigin.current, end: target, transportMode: mode }).then(data => {
+    const origin = previewOrigin.current;
+    const reused = mode === 'walk' ? reuseWalkingRoute(walkingRoutes.current, planKey, mine, day, origin, target) : null;
+    const request = reused ? Promise.resolve({ segments: [reused.segment], totalDistance: reused.segment.totalDistance, totalDuration: reused.totalDuration })
+      : api.post('/api/routes/segment', { start: origin, end: target, transportMode: mode });
+    request.then(data => {
       const segment = data?.segments?.[0];
       const path = (data?.path || segment?.path || []).map(p => ({ lat: p?.lat ?? p?.latitude, lng: p?.lng ?? p?.longitude })).filter(validCoordinates).map(p => ({ lat: Number(p.lat), lng: Number(p.lng) }));
       const distance = data?.totalDistance ?? segment?.totalDistance ?? segment?.distance;
       const duration = data?.totalDuration ?? segment?.totalDuration ?? segment?.duration;
       if (path.length < 2 || distance == null || duration == null || distance === '' || duration === '' || !Number.isFinite(Number(distance)) || !Number.isFinite(Number(duration)) || Number(distance) < 0 || Number(duration) < 0) throw Error('경로의 거리·시간 정보를 확인하지 못했습니다.');
-      if (active) setPreview({ key: previewKey, status: 'ready', path, distance: Number(distance), duration: Number(duration) });
+      if (active) {
+        if (mode === 'walk' && !reused) walkingRoutes.current = rememberWalkingRoute(walkingRoutes.current, planKey, mine, day, origin, target,
+          { segment: { ...segment, path, totalDistance: Number(distance), totalDuration: Number(duration) } });
+        setPreview({ key: previewKey, status: 'ready', path, distance: Number(distance), duration: Number(duration) });
+      }
     }).catch(e => { if (active) setPreview({ key: previewKey, status: 'error', message: e.message }); });
     return () => { active = false; };
   }, [previewKey]);
@@ -160,6 +169,7 @@ function MapWorkspace() {
       if (ids.length !== expected.length || new Set(ids).size !== ids.length || expected.some(id => !ids.includes(id)))
         throw Error('최적화 결과를 확인하지 못했습니다. 다시 시도해 주세요.');
       if (!reuse) optimizationCache.current.set(orderKey, { origin, data });
+      if (mode === 'walk') walkingRoutes.current = createWalkingRouteCache(data.walkingPlan, planKey, mine, day);
       if (optimizationCache.current.size > 20) optimizationCache.current.delete(optimizationCache.current.keys().next().value);
       setOptimized({ key: orderKey, locations: data.optimizedLocations });
       if (data.notice) setError(data.notice);

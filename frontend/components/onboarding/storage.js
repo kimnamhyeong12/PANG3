@@ -1,13 +1,16 @@
-export const guideSeenKey = userId => `pinwork:onboarding:v2:user:${userId}`;
+export const welcomeSeenKey = 'pinwork:onboarding:v3:device';
 
-export async function hasSeenGuide(storage, userId) {
-  if (userId == null) return true;
-  try { return await storage.getItem(guideSeenKey(userId)) === 'seen'; }
-  catch { return false; }
+export async function hasSeenWelcome(storage) {
+  try {
+    if (await storage.getItem(welcomeSeenKey) === 'seen' || await storage.getItem('pinwork:onboarding:v1') === 'seen') return true;
+    const keys = typeof storage.getAllKeys === 'function' ? await storage.getAllKeys() : [];
+    for (const key of keys.filter(key => key.startsWith('pinwork:onboarding:v2:user:'))) {
+      if (await storage.getItem(key) === 'seen') return true;
+    }
+    return false;
+  } catch { return false; }
 }
 
-export async function markGuideSeen(storage, userId) {
-  if (userId == null) return;
-  // Failure must never trap someone inside the introduction.
-  try { await storage.setItem(guideSeenKey(userId), 'seen'); } catch {}
+export async function markWelcomeSeen(storage) {
+  try { await storage.setItem(welcomeSeenKey, 'seen'); } catch {}
 }

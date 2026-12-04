@@ -1,0 +1,379 @@
+[
+  {
+    "label": "처음 시작하기",
+    "title": "웹에서 업무 시작하기",
+    "flows": [
+      {
+        "id": "start",
+        "label": "로그인과 첫 화면",
+        "steps": [
+          {
+            "title": "계정이 없다면 회원가입을 누르세요",
+            "description": "이미 계정이 있으면 아이디와 비밀번호를 입력해 로그인하세요. 간편 로그인도 사용할 수 있어요.",
+            "image": "/guide/start-login.png",
+            "imageWidth": 380,
+            "imageHeight": 443,
+            "hotspot": {
+              "x": 32.68503289473684,
+              "y": 66.59142212189616,
+              "width": 13.560855263157896,
+              "height": 4.514672686230249
+            }
+          },
+          {
+            "title": "아이디 중복 확인 후 가입 정보를 입력하세요",
+            "description": "필수 정보를 입력하고 회원가입을 마치세요. 가입이 완료되면 로그인 화면에서 접속할 수 있어요.",
+            "image": "/guide/start-register.png",
+            "imageWidth": 380,
+            "imageHeight": 872,
+            "hotspot": {
+              "x": 8.68421052631579,
+              "y": 22.08835341365462,
+              "width": 23.54029605263158,
+              "height": 4.360298336201951
+            }
+          },
+          {
+            "title": "지도 메뉴에서 방문지 관리를 시작하세요",
+            "description": "대시보드에서 업무 현황을 확인하고 왼쪽 지도 메뉴로 이동하세요.",
+            "image": "/guide/start-dashboard.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 0.9375,
+              "y": 15,
+              "width": 16.796875,
+              "height": 4.761904761904762
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "label": "방문지 등록",
+    "title": "방문지 등록하기",
+    "flows": [
+      {
+        "id": "search",
+        "label": "검색",
+        "steps": [
+          {
+            "title": "주소 또는 장소 검색을 누르세요",
+            "description": "웹에서는 지도 왼쪽에 등록 메뉴가 있어요. 사진이나 엑셀로 가져올 때도 이 메뉴에서 시작하세요.",
+            "image": "/guide/visit-search-open.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 21.796875,
+              "y": 11.785714285714285,
+              "width": 20.3125,
+              "height": 5.238095238095238
+            }
+          },
+          {
+            "title": "검색 결과의 추가 버튼을 누르세요",
+            "description": "이름과 위치를 확인한 뒤 추가를 누르면 등록 정보를 확인하는 화면이 열려요.",
+            "image": "/guide/visit-search-result.png",
+            "imageWidth": 480,
+            "imageHeight": 254,
+            "hotspot": {
+              "x": 79.14713541666667,
+              "y": 62.99212598425197,
+              "width": 13.352864583333332,
+              "height": 20.47244094488189
+            }
+          },
+          {
+            "title": "방문지 정보를 확인하고 등록하세요",
+            "description": "이름과 업무 종류 등 필요한 정보를 확인하세요. 하루 방문지는 등록 방법을 합해 최대 10곳이에요.",
+            "image": "/guide/visit-confirm.png",
+            "imageWidth": 440,
+            "imageHeight": 244,
+            "hotspot": {
+              "x": 3.8636363636363633,
+              "y": 73.36065573770492,
+              "width": 92.27272727272727,
+              "height": 19.672131147540984
+            }
+          }
+        ]
+      },
+      {
+        "id": "excel",
+        "label": "엑셀",
+        "steps": [
+          {
+            "title": "엑셀 파일을 선택하세요",
+            "description": "웹 지도 왼쪽의 엑셀 등록을 누른 뒤 가져올 파일을 선택하세요.",
+            "image": "/guide/visit-excel-file.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 14.140625000000002,
+              "y": 66.70572916666667,
+              "width": 70.546875,
+              "height": 5.714285714285714
+            }
+          },
+          {
+            "title": "가져올 항목과 위치 정보를 확인하세요",
+            "description": "방문지 이름·주소·좌표에 해당하는 열을 확인하고 설정 완료를 누르세요.",
+            "image": "/guide/visit-excel-columns.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 14.140625000000002,
+              "y": 89.88095238095238,
+              "width": 70.546875,
+              "height": 5.714285714285714
+            }
+          },
+          {
+            "title": "체크한 방문지만 등록하세요",
+            "description": "추가할 항목을 체크하고 등록하세요. 잘못 읽힌 위치는 먼저 수정해야 해요.",
+            "image": "/guide/visit-excel-selection.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 15.703125000000002,
+              "y": 65.41666666666667,
+              "width": 7.8125,
+              "height": 1.5476190476190477
+            }
+          }
+        ]
+      },
+      {
+        "id": "photo",
+        "label": "사진",
+        "steps": [
+          {
+            "title": "사진 선택을 누르세요",
+            "description": "웹 지도 왼쪽에서 사진 등록을 누른 뒤 사진을 선택하세요. 한 번에 최대 10장까지 선택할 수 있어요.",
+            "image": "/guide/visit-photo-select.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 32.890625,
+              "y": 65.52455357142857,
+              "width": 33.046875,
+              "height": 5.714285714285714
+            }
+          },
+          {
+            "title": "사진의 이름과 위치를 확인하세요",
+            "description": "촬영 위치를 읽을 수 없는 사진은 위치를 직접 지정하세요. 이름과 위치를 확인한 뒤 등록할 수 있어요.",
+            "image": "/guide/visit-photo-confirm.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 32.890625,
+              "y": 67.26190476190477,
+              "width": 33.046875,
+              "height": 5.714285714285714
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "label": "경로최적화",
+    "title": "방문 순서와 길 안내",
+    "flows": [
+      {
+        "id": "route",
+        "label": "경로최적화",
+        "steps": [
+          {
+            "title": "도보 또는 차량을 고르세요",
+            "description": "오른쪽 위 이동 수단을 먼저 선택하세요. 현재 위치를 사용할 수 있도록 위치 권한도 허용해야 해요.",
+            "image": "/guide/route-mode.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 90.625,
+              "y": 13.333333333333334,
+              "width": 5.3125,
+              "height": 5.238095238095238
+            }
+          },
+          {
+            "title": "경로최적화를 누르세요",
+            "description": "내 방문지 목록 오른쪽의 경로최적화를 눌러 방문 순서를 정리하세요.",
+            "image": "/guide/route-optimize.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 34.57763671875,
+              "y": 42.5,
+              "width": 7.687988281249999,
+              "height": 5.714285714285714
+            }
+          },
+          {
+            "title": "방문지를 고른 뒤 길안내 시작을 누르세요",
+            "description": "웹에서 선택한 안내는 휴대폰 앱으로 연결돼요. 휴대폰에서 핀워크 앱을 켜고 안내를 확인하세요.",
+            "image": "/guide/route-start.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 47.03125,
+              "y": 87.85714285714286,
+              "width": 30.15625,
+              "height": 5.714285714285714
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "label": "현장 기록",
+    "title": "웹에서 사진 확인과 메모 수정",
+    "flows": [
+      {
+        "id": "record",
+        "label": "기록 확인·수정",
+        "steps": [
+          {
+            "title": "보고서를 열어 현장 기록을 확인하세요",
+            "description": "보고서 보관함에서 확인할 기록을 선택하세요. 사진 추가·편집은 앱에서 진행하고 웹에서는 저장된 사진과 본문을 확인해요.",
+            "image": "/guide/record-open.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 23.203125,
+              "y": 47.976190476190474,
+              "width": 11.484375,
+              "height": 4.523809523809524
+            }
+          },
+          {
+            "title": "사진을 확인하고 본문을 수정하세요",
+            "description": "작업 전·중·후 사진을 확인한 뒤 본문에 작업 내용을 적으세요.",
+            "image": "/guide/record-edit.png",
+            "imageWidth": 968,
+            "imageHeight": 492,
+            "hotspot": {
+              "x": 2.169421487603306,
+              "y": 65.00508646998982,
+              "width": 95.66115702479338,
+              "height": 19.53204476093591
+            }
+          },
+          {
+            "title": "저장을 눌러 변경 내용을 반영하세요",
+            "description": "저장하면 원본 작업 기록이 바뀌고 앱과 건별 보고서에도 반영돼요.",
+            "image": "/guide/record-save.png",
+            "imageWidth": 968,
+            "imageHeight": 492,
+            "hotspot": {
+              "x": 91.86305526859503,
+              "y": 89.01322482197355,
+              "width": 5.9675232438016526,
+              "height": 7.731434384537131
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "label": "그룹·보고서",
+    "title": "그룹 초대와 보고서 받기",
+    "flows": [
+      {
+        "id": "invite",
+        "label": "그룹 초대",
+        "steps": [
+          {
+            "title": "팀을 새로 만들 때는 그룹 만들기를 누르세요",
+            "description": "그룹 이름과 활동 지역을 입력해 팀의 업무공간을 만들 수 있어요.",
+            "image": "/guide/group-create.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 87.708740234375,
+              "y": 13.452380952380953,
+              "width": 7.838134765625,
+              "height": 4.523809523809524
+            }
+          },
+          {
+            "title": "그룹 관리로 들어가세요",
+            "description": "이미 만든 그룹에 팀원을 초대하려면 해당 그룹의 그룹 관리를 누르세요.",
+            "image": "/guide/group-manage.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 88.402099609375,
+              "y": 22.55952380952381,
+              "width": 6.988525390625,
+              "height": 4.523809523809524
+            }
+          },
+          {
+            "title": "팀원 초대 버튼을 누르세요",
+            "description": "팀원 관리 오른쪽의 팀원 초대 버튼에서 초대 링크를 만들 수 있어요.",
+            "image": "/guide/group-invite.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 42.42919921875,
+              "y": 25.11904761904762,
+              "width": 6.832275390625001,
+              "height": 4.523809523809524
+            }
+          },
+          {
+            "title": "링크를 복사해 팀원에게 전달하세요",
+            "description": "팀원이 링크를 열고 앱에서 그룹 참여를 진행할 수 있어요.",
+            "image": "/guide/group-invite-copy.png",
+            "imageWidth": 480,
+            "imageHeight": 279,
+            "hotspot": {
+              "x": 4.375,
+              "y": 78.85304659498208,
+              "width": 18.219401041666668,
+              "height": 13.620071684587815
+            }
+          }
+        ]
+      },
+      {
+        "id": "download",
+        "label": "보고서 다운로드",
+        "steps": [
+          {
+            "title": "보고서의 다운로드를 누르세요",
+            "description": "받을 보고서를 확인한 뒤 다운로드를 눌러 파일 형식을 고르세요.",
+            "image": "/guide/report-download.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 35.46875,
+              "y": 47.976190476190474,
+              "width": 8.828125,
+              "height": 4.523809523809524
+            }
+          },
+          {
+            "title": "HWPX 또는 HTML을 선택하세요",
+            "description": "HWPX는 한글 문서로 편집할 때, HTML은 브라우저로 확인할 때 사용할 수 있어요.",
+            "image": "/guide/report-format.png",
+            "imageWidth": 1280,
+            "imageHeight": 840,
+            "hotspot": {
+              "x": 33.90625,
+              "y": 58.80952380952381,
+              "width": 9.84375,
+              "height": 4.761904761904762
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

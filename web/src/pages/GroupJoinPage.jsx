@@ -19,7 +19,7 @@ export default function GroupJoinPage() {
     return () => clearTimeout(timer);
   }, [token, android, links?.intent]);
   return <main className="invite-handoff">
-    <div className="invite-handoff-brand"><span><AppIcon name="location" /></span>pinwork<span className="invite-handoff-dot">.</span></div>
+    <div className="invite-handoff-brand"><span><AppIcon name="location" /></span>핀워크<span className="invite-handoff-dot">.</span></div>
     <section className="invite-handoff-content" aria-labelledby="invite-title">
       <div className="invite-handoff-icon" aria-hidden="true"><AppIcon name={links ? 'people' : 'alert-circle-outline'} /></div>
       <h1 id="invite-title">{links ? '그룹 초대' : '초대 링크를 확인해 주세요.'}</h1>
