@@ -127,7 +127,7 @@ jobs:
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
-          role-to-assume: arn:aws:iam::077296715699:role/PinworkGitHubDeploy
+          role-to-assume: arn:aws:iam::827064972007:role/PinworkGitHubDeploy
           role-session-name: pinwork-deploy
           aws-region: ${{ secrets.AWS_REGION }}
 
@@ -157,7 +157,6 @@ jobs:
       - name: Deploy to EC2 via SSH
         uses: appleboy/ssh-action@2ead5e36573f08b82fbfce1504f1a4b05a647c6f # v1.2.2
         env:
-          VITE_KAKAO_MAP_KEY: ${{ vars.VITE_KAKAO_MAP_KEY }}
           DEPLOY_API: ${{ needs.build-and-push.outputs.api_changed }}
           API_IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
           ANDROID_APP_LINK_SHA256: ${{ vars.ANDROID_APP_LINK_SHA256 }}
@@ -168,14 +167,12 @@ jobs:
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
           command_timeout: 30m
-          envs: VITE_KAKAO_MAP_KEY,DEPLOY_API,API_IMAGE_TAG,ANDROID_APP_LINK_SHA256,IOS_APP_LINK_TEAM_ID,VITE_ANDROID_DOWNLOAD_URL
+          envs: DEPLOY_API,API_IMAGE_TAG,ANDROID_APP_LINK_SHA256,IOS_APP_LINK_TEAM_ID,VITE_ANDROID_DOWNLOAD_URL
           script: |
             set -eu
             cd /home/ubuntu/PANG3
-            # Only provide the public map key when configured; blank overrides hide SSM.
-            if [ -n "${VITE_KAKAO_MAP_KEY:-}" ]; then
-              export KAKAO_JAVASCRIPT_KEY="$VITE_KAKAO_MAP_KEY"
-            fi
+            # Both clients obtain the public map key from the API backed by SSM.
+            # Do not let a stale repository variable override the rotated key.
             test "$(git branch --show-current)" = "main"
             # Preserve the server's npm-generated lockfile without discarding other edits.
             unexpected_changes="$(git status --porcelain --untracked-files=all | sed '/^ M web\/package-lock.json$/d; /^?? report_latest.hwpx$/d')"
@@ -203,10 +200,10 @@ jobs:
               git reset --hard origin/main
             fi
             test "$(git rev-parse HEAD)" = "${{ github.sha }}"
-            python3 infra/scripts/harden-runtime.py
-            previous_image="$(docker inspect sahagu-api --format '{{.Image}}' 2>/dev/null || true)"
+            sudo --preserve-env=API_IMAGE_TAG python3 infra/scripts/harden-runtime.py
+            previous_image="$(sudo docker inspect sahagu-api --format '{{.Image}}' 2>/dev/null || true)"
             pull_attempt=1
-            until docker compose pull; do
+            until sudo --preserve-env=API_IMAGE_TAG docker compose pull; do
                 if [ "$pull_attempt" -ge 3 ]; then
                   echo "Docker image pull failed after 3 attempts"
                   exit 1
@@ -215,15 +212,15 @@ jobs:
                 pull_attempt=$((pull_attempt + 1))
                 sleep 10
             done
-            target_image="$(docker compose config --images | sed -n '/\/sahagu-api:/p' | head -n 1)"
+            target_image="$(sudo --preserve-env=API_IMAGE_TAG docker compose config --images | sed -n '/\/sahagu-api:/p' | head -n 1)"
             test -n "$target_image"
-            target_id="$(docker image inspect "$target_image" --format '{{.Id}}')"
+            target_id="$(sudo docker image inspect "$target_image" --format '{{.Id}}')"
             if [ "$previous_image" != "$target_id" ]; then DEPLOY_API=true; fi
             if [ "$DEPLOY_API" = "true" ]; then
               # Writable mounts must match the non-root application UID.
               sudo install -d -o 10001 -g 10001 ai/uploads ai/output
               sudo chown -R 10001:10001 ai/uploads ai/output
-              docker compose up -d
+              sudo --preserve-env=API_IMAGE_TAG docker compose up -d
             else
               echo "Web-only deployment: keeping the running API container unchanged"
             fi
@@ -239,18 +236,18 @@ jobs:
             if [ "$api_ready" != 1 ]; then
               echo "API did not become ready; web publication stopped"
               if [ -n "$previous_image" ]; then
-                docker tag "$previous_image" "$target_image"
-                docker compose up -d --no-deps --force-recreate backend
+                sudo docker tag "$previous_image" "$target_image"
+                sudo --preserve-env=API_IMAGE_TAG docker compose up -d --no-deps --force-recreate backend
                 echo "Previous API image restored with the verified runtime credentials"
               fi
-              docker compose ps
+              sudo --preserve-env=API_IMAGE_TAG docker compose ps
               exit 1
             fi
             bash infra/scripts/deploy-web.sh
             curl --fail --silent --show-error --max-time 15 https://pinwork.co.kr/api/auth/social/providers >/dev/null
             curl --fail --silent --show-error --max-time 15 https://pinwork.co.kr/ >/dev/null
             python3 tools/publish_report_runtime.py --base-url https://pinwork.co.kr
-            if [ "$DEPLOY_API" = "true" ]; then docker image prune -f; fi
+            if [ "$DEPLOY_API" = "true" ]; then sudo docker image prune -f; fi
 
       
       - name: Remove GitHub IP from Security Group
