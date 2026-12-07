@@ -412,8 +412,8 @@ public class AedService {
 
 
         String sido = parts[0];
-        String sigungu = parts[1];
-        String adminDong = parts[2];
+        String sigungu = String.join(" ", java.util.Arrays.copyOfRange(parts, 1, parts.length - 1));
+        String adminDong = parts[parts.length - 1];
 
 
         /*

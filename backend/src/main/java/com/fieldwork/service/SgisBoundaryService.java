@@ -31,6 +31,7 @@ public class SgisBoundaryService {
 
     private final RestClient restClient = RestClient.create();
     private final ObjectMapper objectMapper;
+    private final ReorganizedDistrictBoundaries reorganized;
     private final String consumerKey;
     private final String consumerSecret;
     private final String sahaguCode;
@@ -50,6 +51,7 @@ public class SgisBoundaryService {
             @Value("${sgis.sahagu-code:21100}") String sahaguCode,
             @Value("${sgis.boundary-year:2025}") String boundaryYear) {
         this.objectMapper = objectMapper;
+        this.reorganized = new ReorganizedDistrictBoundaries(objectMapper);
         this.consumerKey = consumerKey;
         this.consumerSecret = consumerSecret;
         this.sahaguCode = sahaguCode;
@@ -76,6 +78,8 @@ public class SgisBoundaryService {
         if (!normalized.matches("\\d{2,8}")) {
             throw new IllegalArgumentException("올바른 SGIS 행정구역 코드를 입력해 주세요.");
         }
+        JsonNode revised = reorganized.code(normalized);
+        if (revised != null) return cachedBoundaries.computeIfAbsent("reorganized:" + normalized, ignored -> revised);
         return cachedBoundaries.computeIfAbsent(normalized,
                 code -> convertFeatureCollection(requestBoundary(getAccessToken(), code, 1)));
     }
@@ -98,6 +102,8 @@ public class SgisBoundaryService {
         if (normalized.isEmpty()) {
             return null;
         }
+        String revised = reorganized.name(normalized);
+        if (revised != null) return revised;
         for (JsonNode cached : cachedBoundaries.values()) {
             for (JsonNode feature : cached.path("features")) {
                 String code = feature.path("properties").path("adm_cd").asText(null);
@@ -139,7 +145,7 @@ public class SgisBoundaryService {
         }
         String cacheKey = "sido-dong-" + code;
         return cachedBoundaries.computeIfAbsent(cacheKey,
-                ignored -> convertFeatureCollection(requestBoundary(getAccessToken(), code, 2)));
+                ignored -> reorganized.mergeSido(sido, convertFeatureCollection(requestBoundary(getAccessToken(), code, 2))));
     }
 
     /** Resolve by the saved nationwide region name, never a Busan-only code table. */
@@ -149,6 +155,8 @@ public class SgisBoundaryService {
         String cacheKey = "work-region:" + sido.trim() + ":" + district;
         JsonNode cached = cachedBoundaries.get(cacheKey);
         if (cached != null) return cached;
+        JsonNode revised = reorganized.region(sido.trim(), district);
+        if (revised != null) return cachedBoundaries.computeIfAbsent(cacheKey, ignored -> revised);
         JsonNode source = getSidoAdministrativeDongBoundaries(sido);
         ObjectNode result = objectMapper.createObjectNode();
         result.put("type", "FeatureCollection");
