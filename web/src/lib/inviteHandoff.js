@@ -1,4 +1,4 @@
-export const INVITE_PACKAGE = 'com.pang3.fieldworkhelper';
+export const INVITE_PACKAGE = 'kr.co.pinwork.app';
 export const validInviteToken = token => typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token);
 
 export function inviteHandoff(token, configuredStore) {

@@ -3,6 +3,8 @@ package com.fieldwork.controller;
 import com.fieldwork.service.VisitOrderService;
 import java.util.*;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/routes")
@@ -16,7 +18,7 @@ public class VisitOrderController {
     @PostMapping("/order")
     public Map<String, Object> recommend(@RequestBody OrderRequest body) {
         if (body.locations() == null || body.locations().size() > com.fieldwork.service.TaskService.DAILY_VISIT_LIMIT)
-            throw new IllegalArgumentException("경로최적화는 방문지 최대 10개까지 가능합니다.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "경로최적화는 방문지 최대 10개까지 가능합니다.");
         return guard.call("order", body, null, () -> service.recommend(body.currentLocation(), body.locations(), body.returnLocation(), body.pinnedKey(),
                 body.transportMode() == null ? "car" : body.transportMode(),
                 com.fieldwork.security.CurrentUser.id(), body.cacheScope(), body.guidanceStart()==null || body.guidanceStart()));

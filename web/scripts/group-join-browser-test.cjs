@@ -17,7 +17,7 @@ const base=process.env.REVIEW_QA_URL||'http://127.0.0.1:15176',token='a'.repeat(
   await page.goto(base+'/join/invalid');await page.getByRole('heading',{name:'초대 링크를 확인해 주세요.'}).waitFor();assert.equal(await page.getByRole('link',{name:'앱 열기'}).count(),0);
   const android=await browser.newContext({userAgent:'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/132.0 Mobile Safari/537.36',viewport:{width:390,height:844}});
   const mobile=await android.newPage();mobile.on('pageerror',e=>errors.push(e.message));await mobile.goto(base+'/join/'+token);await mobile.getByRole('link',{name:'앱 열기'}).waitFor();
-  const intent=await mobile.getByRole('link',{name:'앱 열기'}).getAttribute('href');assert.ok(intent.startsWith('intent://join?token='+token));assert.ok(intent.includes('package=com.pang3.fieldworkhelper;'));assert.ok(!intent.includes('fallback'),'pre-release must not send to a missing store listing');
+  const intent=await mobile.getByRole('link',{name:'앱 열기'}).getAttribute('href');assert.ok(intent.startsWith('intent://join?token='+token));assert.ok(intent.includes('package=kr.co.pinwork.app;'));assert.ok(!intent.includes('fallback'),'pre-release must not send to a missing store listing');
   await mobile.waitForTimeout(500);assert.ok(mobile.url().includes('/join/'+token),'blocked intent keeps the recovery screen');
   assert.deepEqual(errors,[]);console.log('PASS: minimal handoff 320/390/1280, Android intent, blocked fallback, pre-release install and invalid links');
  }finally{await browser.close();}
