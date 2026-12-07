@@ -39,7 +39,7 @@ export default function LoginPage() {
   };
 
   return (
-    <AuthLayout title="로그인" description="핀워크 계정으로 로그인해 주세요.">
+    <AuthLayout title="로그인">
       <form className="auth-form" onSubmit={onSubmit}>
         {error && <p className="form-error">{error}</p>}
         {location.state?.registered && <p role="status">회원가입이 완료되었습니다. 등록한 아이디로 로그인해 주세요.</p>}
