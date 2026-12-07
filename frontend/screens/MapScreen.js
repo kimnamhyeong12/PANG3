@@ -37,7 +37,7 @@ import SafetyGuideBadge from '../components/SafetyGuideBadge';
 import SearchResultSheet from '../components/SearchResultSheet';
 import RegistrationFab from '../components/RegistrationFab';
 import WorkplaceField from '../components/WorkplaceField';
-import { regionBoundariesPath } from '../utils/workRegion';
+import { workspaceRegionBoundariesPath } from '../utils/workRegion';
 import { KakaoNavigationView, KakaoWalkingMapView, isWalkingMapAvailable, beginRouteSession, discardSdkPreview, endRouteSession, isKakaoNavigationAvailable, isSdkPreviewAvailable, previewSdkRoute, refreshGuidanceOverlay, wasRouteTaskRemoved } from '../modules/kakao-navigation';
 import {
   stopRouteNotification,
@@ -393,9 +393,7 @@ function NormalMapScreen({
   }, [mapSelectMode, directCenter?.lat, directCenter?.lng]);
   const loadDongs = async (openSheet = true) => {
     const requestId = ++dongLoadIdRef.current;
-    const regionPath = regionBoundariesPath(locationScope === 'team'
-      ? { sido: activeGroup?.regionSido, sigungu: activeGroup?.regionSigungu, admCode: activeGroup?.regionAdmCode }
-      : { sido: user?.workSido, sigungu: user?.workSigungu });
+    const regionPath = workspaceRegionBoundariesPath(user, activeGroup);
     if (!regionPath) {
       setDongLoading(false);
       showAlert('지역 정보 필요', '설정에서 근무 시·군·구를 선택해주세요.');

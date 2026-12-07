@@ -10,6 +10,15 @@ const source = babel.transformFileSync(path.join(root, 'utils/workRegion.js'), {
 const exportsObject = {};
 new Function('exports', 'require', source)(exportsObject, name => require(path.resolve(root, 'utils', name)));
 const { emptyWorkRegion, selectWorkRegion, childDistricts, serializeWorkRegion, parseWorkRegion, isWorkRegionComplete } = exportsObject;
+const userRegion = { workSido: '부산광역시', workSigungu: '사하구' };
+const groupRegion = { groupId: 9, regionSido: '인천광역시', regionSigungu: '검단구' };
+const expectedGroupPath = '/api/sgis/boundaries/by-region?sido='+encodeURIComponent('인천광역시')+'&sigungu='+encodeURIComponent('검단구');
+assert.equal(exportsObject.workspaceRegionBoundariesPath(userRegion, groupRegion), expectedGroupPath,
+  'The main map must use its selected group region even when visits use the personal location scope');
+for (const personal of [null, { personalWorkspace: true }, { personal: true }, { workspaceType: 'PERSONAL' }]) {
+  assert.equal(exportsObject.workspaceRegionBoundariesPath(userRegion, personal), exportsObject.regionBoundariesPath({ sido:'부산광역시',sigungu:'사하구' }));
+}
+assert.equal(exportsObject.workspaceRegionBoundariesPath(userRegion,{ groupId:9 }),null,'A group without a region must not silently show the personal region');
 const data = require('../constants/koreaRegions.json');
 assert.equal(exportsObject.isOptionalWorkRegionValid(emptyWorkRegion()), true, 'an optional region may be omitted');
 assert.equal(exportsObject.isOptionalWorkRegionValid({sido:'부산광역시',sigungu:'',gu:''}), false, 'a selected region must be complete');

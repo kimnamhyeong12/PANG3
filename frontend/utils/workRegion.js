@@ -7,6 +7,12 @@ export function regionBoundariesPath({ sido, sigungu, admCode } = {}) {
   if (sido && sigungu) return `/api/sgis/boundaries/by-region?sido=${encodeURIComponent(sido)}&sigungu=${encodeURIComponent(sigungu)}`;
   return /^\d{5}$/.test(String(admCode || '')) ? `/api/sgis/boundaries?admCode=${admCode}` : null;
 }
+export function workspaceRegionBoundariesPath(user, group) {
+  const personal = !group || group.personalWorkspace || group.personal || group.workspaceType === 'PERSONAL';
+  return regionBoundariesPath(personal
+    ? { sido: user?.workSido, sigungu: user?.workSigungu }
+    : { sido: group.regionSido, sigungu: group.regionSigungu, admCode: group.regionAdmCode });
+}
 export const childDistricts = ({ sido, sigungu }) => data.subdistrictsByRegion[sido]?.[sigungu] || [];
 export const serializeWorkRegion = ({ sigungu, gu }) => [sigungu, gu].filter(Boolean).join(' ');
 export function isWorkRegionComplete(value) {
