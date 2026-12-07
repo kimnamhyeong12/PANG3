@@ -55,3 +55,26 @@ for (const sido of data.regions) for (const sigungu of data.districtsByRegion[si
 }
 assert.equal(parseWorkRegion('전라북도', '전주시 완산구').sido, '전북특별자치도');
 console.log('Conditional work-region selection passed: nationwide hierarchy, required gu, parent resets, storage round trips and shared server data');
+
+(async () => {
+  const h = require('./map-recommendation-harness.cjs').createScreen();
+  h.props.activeGroup = { groupId:9, regionSido:'인천광역시',regionSigungu:'검단구' };
+  h.render(); await h.settle();
+  h.find('RegistrationFab').props.items.find(item => item.label === '공공시설물').onPress();
+  h.render();
+  const controls = () => h.nodes().find(node => node.props?.onRegionPress);
+  controls().props.onRegionPress(); h.render();
+  const first = h.requests.find(r => r.url.includes('/boundaries/by-region'));
+  assert.equal(first.url, 'https://backend.test'+expectedGroupPath);
+  h.response(first,{type:'FeatureCollection',features:[{properties:{adm_cd:'23130710',adm_nm:'인천광역시 검단구 검단동'},geometry:{type:'Polygon',coordinates:[[[126.6,37.6],[126.7,37.6],[126.7,37.7],[126.6,37.6]]]}}]});
+  await h.settle();
+  h.find('TouchableOpacity','검단동').props.onPress(); h.render();
+  assert.equal(controls().props.regionLabel,'검단동');
+  h.props.activeGroup = {...h.props.activeGroup,regionSido:'경기도',regionSigungu:'화성시 효행구'};
+  h.render(); await h.settle();
+  assert.equal(controls().props.regionLabel,'','Editing a region without changing group ID must clear the old selected boundary');
+  assert.equal(h.find('MapCanvas').props.boundaries,null);
+  controls().props.onRegionPress(); h.render();
+  assert.ok(h.requests.some(r => decodeURIComponent(r.url).includes('sigungu=화성시 효행구')));
+  console.log('Map workspace region passed: main personal-visit map follows group; same-group region edit clears old boundary');
+})().catch(error => { console.error(error); process.exitCode=1; });

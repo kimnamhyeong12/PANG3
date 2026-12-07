@@ -315,6 +315,7 @@ function NormalMapScreen({
   const [selectedDong, setSelectedDong] = useState(null);
   const selectedDongName = dongName(selectedDong?.properties?.adm_nm || selectedDong?.properties?.name);
   const favoriteDongKey = `pang3:favorite-dongs:${user?.userId || 'guest'}:${activeGroup?.groupId || 'personal'}`;
+  const workspaceBoundaryPath = workspaceRegionBoundariesPath(user, activeGroup);
   // 엑셀, csv 데이터 업로드
   const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
   const [photoUploadOpen, setPhotoUploadOpen] = useState(false);
@@ -322,6 +323,9 @@ function NormalMapScreen({
     let active = true;
     setFavoriteDongNames([]);
     setDongOptions([]);
+    setSelectedDong(null);
+    setPublicItems([]);
+    setPublicSelectedIds([]);
     setDongOpen(false);
     setDongLoading(false);
     dongLoadIdRef.current += 1;
@@ -335,7 +339,7 @@ function NormalMapScreen({
       }
     }).catch(() => {});
     return () => { active = false; };
-  }, [favoriteDongKey]);
+  }, [favoriteDongKey, workspaceBoundaryPath]);
   const toggleFavoriteDong = (name) => {
     setFavoriteDongNames((previous) => {
       const next = previous.includes(name)
@@ -393,7 +397,7 @@ function NormalMapScreen({
   }, [mapSelectMode, directCenter?.lat, directCenter?.lng]);
   const loadDongs = async (openSheet = true) => {
     const requestId = ++dongLoadIdRef.current;
-    const regionPath = workspaceRegionBoundariesPath(user, activeGroup);
+    const regionPath = workspaceBoundaryPath;
     if (!regionPath) {
       setDongLoading(false);
       showAlert('지역 정보 필요', '설정에서 근무 시·군·구를 선택해주세요.');
