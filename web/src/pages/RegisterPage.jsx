@@ -4,6 +4,7 @@ import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import WorkRegionFields from '../components/WorkRegionFields.jsx';
 import PlacePicker from '../components/PlacePicker.jsx';
+import AuthLayout from '../components/AuthLayout.jsx';
 import { isOptionalWorkRegionValid, serializeWorkRegion } from '../lib/workRegion.js';
 
 export default function RegisterPage() {
@@ -28,8 +29,8 @@ export default function RegisterPage() {
       navigate('/login',{replace:true,state:{from:location.state?.from,registered:true}});
     }catch(failure){setError(failure.message);}finally{lock.current=false;setBusy(false);}
   };
-  return <div className="full-center"><div className="card login-card" style={{width:'min(100%,520px)'}}>
-    <h1>회원가입</h1><form className="app-form" onSubmit={submit}>
+  return <AuthLayout title="회원가입" description="핀워크에서 사용할 계정 정보를 입력해 주세요.">
+    <form className="app-form auth-form" onSubmit={submit}>
       <label className="field">아이디<input className="input" value={loginId} maxLength={50} autoComplete="username" required disabled={busy} onChange={e=>{latest.current=e.target.value;setId(e.target.value);setChecked('');setIdMessage('');}}/></label>
       <button type="button" className="btn-secondary" disabled={busy||checking||!loginId.trim()} onClick={check}>{checking?'확인 중…':'중복 확인'}</button>
       {idMessage&&<p role="status">{idMessage}</p>}
@@ -43,7 +44,7 @@ export default function RegisterPage() {
       <label className="field">이메일 (선택)<input className="input" type="email" value={email} disabled={busy} onChange={e=>setEmail(e.target.value)}/></label>
       {error&&<p role="alert" className="form-error">{error}</p>}
       <button className="btn-primary" disabled={busy||checking||!valid}>{busy?'가입 중…':'회원가입'}</button>
-    </form><Link to="/login" state={{from:location.state?.from}}>로그인으로 돌아가기</Link>
+    </form><Link className="auth-back-link" to="/login" state={{from:location.state?.from}}>로그인으로 돌아가기</Link>
     {picking&&<PlacePicker title="근무지 주소 검색" onClose={()=>setPicking(false)} onPick={p=>{setWorkplace({workplaceAddress:p.address||p.label,workplaceLat:p.lat,workplaceLng:p.lng});setPicking(false);}}/>}
-  </div></div>;
+  </AuthLayout>;
 }

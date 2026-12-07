@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import IdentityDialog from '../components/IdentityDialog.jsx';
+import AuthLayout from '../components/AuthLayout.jsx';
 
 export function EmailEnrollment({ compact = false, initialEmail = '', onVerified }) {
   const [email,setEmail]=useState(initialEmail),[code,setCode]=useState('');
@@ -55,15 +56,14 @@ export default function AccountRecoveryPage({ mode }) {
       setMessage(result.message); setDone(true); setPassword(''); setConfirm('');
     } catch (error) { setMessage(error.message); } finally { setBusy(false); }
   };
-  return <div className="full-center"><form className="card login-card" onSubmit={submit}>
-    <h1>{title}</h1>
-    {mode === 'forgot' && <><label>아이디<input className="input" value={loginId} onChange={event => setLoginId(event.target.value)} required /></label>
-      <label>인증한 이메일<input className="input" type="email" value={email} onChange={event => setEmail(event.target.value)} required /></label></>}
-    {mode === 'reset' && <><label>새 비밀번호<input className="input" type="password" minLength={8} value={password} onChange={event => setPassword(event.target.value)} required autoComplete="new-password" /></label>
-      <label>새 비밀번호 확인<input className="input" type="password" value={confirm} onChange={event => setConfirm(event.target.value)} required autoComplete="new-password" /></label></>}
+  const description = mode === 'forgot' ? '아이디와 인증한 이메일을 입력해 주세요.' : mode === 'reset' ? '새로 사용할 비밀번호를 입력해 주세요.' : '이메일 인증을 완료해 주세요.';
+  return <AuthLayout title={title} description={description}><form className="auth-form" onSubmit={submit}>
+    {mode === 'forgot' && <><label className="field">아이디<input className="input" autoComplete="username" value={loginId} onChange={event => setLoginId(event.target.value)} required /></label>
+      <label className="field">인증한 이메일<input className="input" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required /></label></>}
+    {mode === 'reset' && <><label className="field">새 비밀번호<input className="input" type="password" minLength={8} value={password} onChange={event => setPassword(event.target.value)} required autoComplete="new-password" /></label>
+      <label className="field">새 비밀번호 확인<input className="input" type="password" value={confirm} onChange={event => setConfirm(event.target.value)} required autoComplete="new-password" /></label></>}
     {mode !== 'forgot' && !token && <p>메일의 링크를 다시 열어 주세요.</p>}
     <p aria-live="polite">{message}</p>
     <button className="btn-primary" disabled={busy || done || mode !== 'forgot' && !token}>{busy ? '처리 중…' : mode === 'verify' ? '이메일 인증하기' : mode === 'reset' ? '비밀번호 변경' : '재설정 메일 받기'}</button>
-    <Link to="/login">로그인으로 돌아가기</Link>
-  </form></div>;
+  </form><Link className="auth-back-link" to="/login">로그인으로 돌아가기</Link></AuthLayout>;
 }

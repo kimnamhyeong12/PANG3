@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { isServerDown } from '../api/client.js';
-import { IconLogo } from '../components/Icons.jsx';
+import AuthLayout from '../components/AuthLayout.jsx';
 import SocialLoginButtons from '../components/SocialLoginButtons.jsx';
 
 export default function LoginPage() {
@@ -39,14 +39,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="full-center">
-      <form className="card login-card" onSubmit={onSubmit}>
-        <Link to="/" className="login-brand" aria-label="핀워크 홈으로">
-          <div className="header-logo">
-            <IconLogo size={18} />
-          </div>
-          <span className="header-title">핀워크</span>
-        </Link>
+    <AuthLayout title="로그인" description="핀워크 계정으로 로그인해 주세요.">
+      <form className="auth-form" onSubmit={onSubmit}>
         {error && <p className="form-error">{error}</p>}
         {location.state?.registered && <p role="status">회원가입이 완료되었습니다. 등록한 아이디로 로그인해 주세요.</p>}
         <div className="field">
@@ -75,13 +69,13 @@ export default function LoginPage() {
         <button type="submit" className="btn-primary" disabled={submitting}>
           {submitting ? '로그인 중…' : '로그인'}
         </button>
-        <div className="action-row"><Link to="/forgot-password">비밀번호 찾기</Link><Link to="/register" state={{from:destination}}>회원가입</Link></div>
-        <p className="field-hint">간편 로그인</p>
+        <nav className="auth-links" aria-label="계정 도움말"><Link to="/forgot-password">비밀번호 찾기</Link><Link to="/register" state={{from:destination}}>회원가입</Link></nav>
+        <div className="auth-divider">간편 로그인</div>
         <SocialLoginButtons disabled={submitting} onLogin={async result=>{
           const profile=await loginWithSocial(result);
           if(profile)navigate(profile.socialProfilePending ? '/complete-profile' : destination,{replace:true,state:{from:destination}});
         }}/>
       </form>
-    </div>
+    </AuthLayout>
   );
 }
