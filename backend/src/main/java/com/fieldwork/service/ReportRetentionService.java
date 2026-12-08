@@ -131,6 +131,7 @@ public class ReportRetentionService {
         try (var files = Files.walk(root)) {
             files.filter(path -> {
                 Path relative = root.relativize(path);
+                if (relative.getFileName().toString().equals(".gitkeep")) return false;
                 // Support/facility evidence has its own lifecycle; it is not a report attachment.
                 return !root.equals(uploads) || relative.getNameCount() <= 1 || relative.getName(0).toString().matches("[0-9]+");
             }).filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) && old(path, age))

@@ -35,6 +35,8 @@ class ReportRetentionServiceTest {
         Path expiredPhoto=Files.writeString(uploads.resolve("expired.jpg"),"expired");
         Path outside=Files.writeString(root.resolve("outside.jpg"),"outside");
         Path cache=Files.writeString(output.resolve("report.hwpx"),"cache");
+        Path keep=Files.writeString(uploads.resolve(".gitkeep"),"\n");
+        Files.setLastModifiedTime(keep,FileTime.from(Instant.now().minus(Duration.ofDays(8))));
         Files.setLastModifiedTime(cache,FileTime.from(Instant.now().minus(Duration.ofDays(8))));
         TaskProgress expired=report(1,LocalDateTime.now(ZoneId.of("Asia/Seoul")).minusYears(2));
         expired.setFieldPhotos(List.of(Map.of("path",shared.toString()),Map.of("path",expiredPhoto.toString()),Map.of("path",outside.toString())));
@@ -53,6 +55,7 @@ class ReportRetentionServiceTest {
         new ReportRetentionService(repository,manager,properties,mock(com.fieldwork.repository.CompiledReportRepository.class)).cleanup();
         assertEquals(Set.of(2L),records.keySet()); assertTrue(Files.exists(shared));
         assertFalse(Files.exists(expiredPhoto)); assertTrue(Files.exists(outside));
+        assertTrue(Files.exists(keep),"scheduled cleanup must preserve tracked storage markers");
         assertFalse(Files.exists(cache)); assertNull(current.getReportFilePath());
         assertTrue(Files.exists(Path.of(current.getLocationMapImage())),"cache expiry preserves regeneration inputs");
     }
