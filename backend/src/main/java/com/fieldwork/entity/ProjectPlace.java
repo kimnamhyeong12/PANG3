@@ -3,6 +3,9 @@ import jakarta.persistence.*;
 /** Saved project destination. Independent of disposable/repeated tasks. */
 @Entity @Table(name="project_places")
 public class ProjectPlace {
+ @Column(name="created_by_user_id") private Long createdByUserId;
+ public Long getCreatedByUserId(){return createdByUserId;}
+ public void setCreatedByUserId(Long value){createdByUserId=value;}
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long placeId;
  @ManyToOne(fetch=FetchType.LAZY, optional=false) @JoinColumn(name="project_id",nullable=false) private Project project;
  private String name;

@@ -61,6 +61,6 @@ export default function LandingPage() {
       <LandingReportSample />
       <LandingSupport tab={supportTab} onTab={setSupportTab} />
     </main>
-    <footer className="pw-site-footer pw-container"><div className="pw-footer-brand"><Link to="/" className="pw-wordmark">핀워크<span className="pw-wordmark-dot">.</span></Link><p>현장 업무 관리 서비스</p><span>© {new Date().getFullYear()} 핀워크</span></div><nav aria-label="하단 메뉴"><a href="#usage-guide">사용 가이드</a><a href="#report-sample">보고서 샘플</a><a href="#customer-support">고객지원</a><Link to="/support">문의하기</Link></nav></footer>
+    <footer className="pw-site-footer pw-container"><div className="pw-footer-brand"><Link to="/" className="pw-wordmark">핀워크<span className="pw-wordmark-dot">.</span></Link><p>현장 업무 관리 서비스</p><span>© {new Date().getFullYear()} 핀워크</span></div><nav aria-label="하단 메뉴"><a href="#usage-guide">사용 가이드</a><a href="#report-sample">보고서 샘플</a><a href="#customer-support">고객지원</a><Link to="/support">문의하기</Link><Link to="/privacy">개인정보처리방침</Link><Link to="/account-deletion">계정·자료 삭제</Link></nav></footer>
   </div>;
 }

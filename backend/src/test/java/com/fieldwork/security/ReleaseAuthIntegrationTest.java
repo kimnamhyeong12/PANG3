@@ -34,7 +34,7 @@ class ReleaseAuthIntegrationTest {
     @Import({SecurityConfig.class, CorsConfig.class, SecurityExceptionHandler.class, ApiExceptionHandler.class,
         AuthController.class, AccountEmailController.class, UserController.class, FileController.class,
         GroupController.class, GroupReportController.class, LocationController.class, TaskController.class,
-        NotificationController.class, TaskProgressController.class, AuthService.class, AuthSessionService.class, VisitDurationCache.class,
+        NotificationController.class, TaskProgressController.class, AuthService.class, AccountDataErasureService.class, AuthSessionService.class, VisitDurationCache.class,
         AccountEmailService.class, GroupService.class, TaskService.class, TaskProgressService.class, TaskTransferService.class,
         SupportInquiryController.class, SupportInquiryService.class, SupportInboxService.class, SupportAdminController.class, SupportAttachmentService.class, SupportAttachmentController.class,
         FacilityApplicationController.class, FacilityRegistryService.class, FacilityEvidenceService.class,
@@ -249,7 +249,11 @@ class ReleaseAuthIntegrationTest {
         mvc.perform(postJson("/api/users/" + owner.getUserId() + "/account/verify", Map.of("password", credential)).header("Authorization", bearer(auth)))
                 .andExpect(status().isOk());
     }
-    @BeforeEach void setup() { ip=UUID.randomUUID().toString(); reset(mail); }
+    @Autowired org.springframework.jdbc.core.JdbcTemplate erasureJdbc;
+    @BeforeEach void setup() {
+        ip=UUID.randomUUID().toString(); reset(mail);
+        erasureJdbc.execute("create table if not exists account_erasure_files(path varchar(1500) primary key,created_at timestamp default current_timestamp)");
+    }
     User user() {
         User user = new User(); user.setLoginId("u" + UUID.randomUUID().toString().replace("-", ""));
         user.setPassword(encoder.encode("test-password")); user.setName("tester"); user.setRole("USER"); user.setWorkSigungu("사하구");

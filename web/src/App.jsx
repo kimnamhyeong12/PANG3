@@ -27,6 +27,7 @@ import AccountRecoveryPage from './pages/AccountRecoveryPage.jsx';
 import SupportAdminPage from './pages/SupportAdminPage.jsx';
 import FacilityReviewPage from './pages/FacilityReviewPage.jsx';
 import GroupJoinPage from './pages/GroupJoinPage.jsx';
+import PrivacyPage from './pages/PrivacyPage.jsx';
 
 function RequireAuth() {
   const { user, loading, error, restore } = useAuth();
@@ -52,6 +53,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/account-deletion" element={<PrivacyPage deletion />} />
       <Route path="/join/:token" element={<GroupJoinPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
@@ -60,6 +63,7 @@ export default function App() {
       <Route path="/verify-email" element={<AccountRecoveryPage mode="verify" />} />
       <Route element={<RequireAuth />}>
         <Route path="/support" element={<SupportPage />} />
+        <Route element={<AppLayout />}><Route path="/settings" element={<SettingsPage />} /></Route>
         <Route path="/complete-profile" element={<SocialSignupPage />} />
         <Route path="/admin" element={<Navigate to="/admin/support" replace />} />
         <Route element={<AppLayout />}>
@@ -77,7 +81,6 @@ export default function App() {
             <Route path="/visits/:taskId/report" element={<VisitReportPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/public-data" element={<Navigate to="/map?add=public" replace />} />
-            <Route path="/settings" element={<SettingsPage />} />
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/projects/:projectId" element={<ProjectsDetailPage />} />
             <Route path="/projects/:projectId/reports/:reportId" element={<ReportEditorPage />} />

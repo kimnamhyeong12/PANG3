@@ -103,7 +103,7 @@ export default function AccountSettingsPage() {
       </>:tab==='support'?<SupportPanel/>:<><h2>공지사항</h2><p className="table-empty">등록된 공지사항이 없습니다.</p></>}
       {tab!=='account'&&message&&<p role="status" className="settings-notice">{message}</p>}
     </section>
-  </div>{confirmingSave&&<IdentityDialog title="인증 후 변경사항 저장" busy={busy} error={message} onClose={()=>setConfirmingSave(false)} onConfirm={persist}/>} {deleting && <IdentityDialog title="계정 탈퇴" onClose={() => setDeleting(false)} busy={busy} onConfirm={async password => {
+  </div>{confirmingSave&&<IdentityDialog title="인증 후 변경사항 저장" busy={busy} error={message} onClose={()=>setConfirmingSave(false)} onConfirm={persist}/>} {deleting && <IdentityDialog title="계정 탈퇴" description="탈퇴하면 본인이 작성한 개인·그룹 방문지, 사진, 현장 기록과 보고서가 삭제되며 복구할 수 없습니다. 공유 보고서에 포함된 본인 기록도 제거됩니다. Google Play 구독은 별도로 해지해 주세요." onClose={() => setDeleting(false)} busy={busy} onConfirm={async password => {
       setBusy(true);
       try {
         await api.delete('/api/auth/account', {

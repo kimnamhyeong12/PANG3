@@ -23,6 +23,7 @@ public class AuthService {
     @org.springframework.beans.factory.annotation.Autowired private SocialVerificationService socialVerification;
     @org.springframework.beans.factory.annotation.Autowired private com.fieldwork.repository.SocialIdentityRepository socialIdentities;
     @org.springframework.beans.factory.annotation.Autowired private VisitDurationCache visitDurationCache;
+    @org.springframework.beans.factory.annotation.Autowired private AccountDataErasureService accountDataErasure;
 
     public AuthService(
             UserRepository userRepository,
@@ -106,6 +107,9 @@ public class AuthService {
             throw new IllegalArgumentException("아이디 또는 비밀번호가 틀렸습니다.");
         }
 
+        // Serialize withdrawal with visit creation, then remove authored work in every group.
+        userRepository.findProfileForUpdate(user.getUserId()).orElseThrow();
+        accountDataErasure.eraseAuthoredWork(user.getUserId());
         groupService.leaveAllGroupsForDeletedUser(user);
         socialIdentities.deleteByUser_UserId(user.getUserId());
         socialVerification.revoke(user.getUserId());
@@ -117,7 +121,7 @@ public class AuthService {
         pushTokenRepository.findByUserAndActiveTrue(user)
                 .forEach(token -> token.setActive(false));
 
-        // 기존 업무와 보고서의 작성자 FK는 유지하고 계정 정보만 익명화한다.
+        // Keep only an anonymous referential tombstone after authored content has been erased.
         user.setLoginId("deleted-" + user.getUserId() + "-" + UUID.randomUUID());
         user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
         user.setName("탈퇴한 사용자");

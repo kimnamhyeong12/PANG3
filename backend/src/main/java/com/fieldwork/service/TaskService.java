@@ -224,7 +224,10 @@ public class TaskService {
                 .orElseThrow(() -> new IllegalArgumentException("방문지를 찾을 수 없습니다."));
     }
 
-    public void lockCreator(Long userId) { userRepository.findProfileForUpdate(userId).orElseThrow(); }
+    public void lockCreator(Long userId) {
+        User user = userRepository.findProfileForUpdate(userId).orElseThrow();
+        if ("DELETED".equals(user.getRole())) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED, "탈퇴한 계정입니다.");
+    }
 
     @Transactional
     public Map<String, Object> createFromFrontendBody(Map<String, Object> body) {
@@ -358,7 +361,7 @@ public class TaskService {
                     .filter(p -> Math.abs(p.getLat()-task.getLat()) < 0.000001 && Math.abs(p.getLng()-task.getLng()) < 0.000001
                         && Objects.equals(p.getName(),task.getDetailAddress())).findFirst().orElse(null);
                 if (place == null) {
-                    place = new ProjectPlace(); place.setProject(project); place.setName(task.getDetailAddress());
+                    place = new ProjectPlace(); place.setCreatedByUserId(createdByUserId); place.setProject(project); place.setName(task.getDetailAddress());
                     place.setRoadAddress(task.getRoadAddress()); place.setLat(task.getLat()); place.setLng(task.getLng()); place.setCategory(task.getTaskCategory());
                     place.setSido(task.getSido()); place.setSigungu(task.getSigungu()); place.setAdminDong(task.getAdminDong());
                     place = projectPlaceRepository.save(place);

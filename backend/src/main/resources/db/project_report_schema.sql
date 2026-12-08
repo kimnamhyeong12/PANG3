@@ -67,5 +67,17 @@ CREATE TABLE IF NOT EXISTS project_places (
  category varchar(255), sido varchar(255), sigungu varchar(255), admin_dong varchar(255)
 );
 CREATE INDEX IF NOT EXISTS idx_project_places_project ON project_places(project_id);
+ALTER TABLE project_places ADD COLUMN IF NOT EXISTS created_by_user_id bigint REFERENCES users(user_id);
+-- Attribute legacy places only where all linked visits agree on one creator.
+UPDATE project_places p SET created_by_user_id=owners.creator
+FROM (SELECT project_place_id,min(created_by_user_id) AS creator FROM task
+      WHERE project_place_id IS NOT NULL GROUP BY project_place_id
+      HAVING count(*)=count(created_by_user_id) AND count(DISTINCT created_by_user_id)=1) owners
+WHERE p.place_id=owners.project_place_id AND p.created_by_user_id IS NULL;
+
+CREATE TABLE IF NOT EXISTS account_erasure_files (
+ path varchar(1500) PRIMARY KEY,
+ created_at timestamp NOT NULL DEFAULT now()
+);
 ALTER TABLE task ADD COLUMN IF NOT EXISTS project_place_id bigint;
 CREATE INDEX IF NOT EXISTS idx_task_project_place ON task(project_place_id);
