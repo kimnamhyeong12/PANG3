@@ -227,7 +227,7 @@ def create_fieldwork_report(report_data: dict, output_filename: str, document=No
     metadata = doc.add_table(rows=1, cols=2, width=width, height=2200)
     metadata.set_column_widths([11000, width - 11000])
     for row, (label, value) in enumerate([
-        ("작업처리시간", completed_text),
+        ("작업일자", " / ".join(f"{label}({(report_data.get('stage_dates') or {}).get(key) or '날짜 미기록'})" for key, label in [("before", "작업 전"), ("during", "작업 중"), ("after", "작업 후")])),
     ]):
         metadata.set_cell_shading(row, 0, "#EEF2F6")
         for column, text in enumerate([label, value]):
@@ -273,7 +273,8 @@ def create_fieldwork_report(report_data: dict, output_filename: str, document=No
     doc.add_paragraph().add_run("■ 조치결과", bold=True, size=12, color="#153B5C", font=font)
     for label, images in stages + extras:
         for index, item in enumerate(images or [None]):
-            heading = label + (f" ({index + 1}/{len(images)})" if len(images) > 1 else "")
+            stage_key={"작업 전":"before","작업 중":"during","작업 후":"after"}.get(label)
+            heading = (f"{label}({(report_data.get('stage_dates') or {}).get(stage_key) or '날짜 미기록'})" if stage_key else label) + (f" ({index + 1}/{len(images)})" if len(images) > 1 else "")
             image_path = (item.get("sanitized_path") or item.get("path")) if item else None
             has_image = bool(image_path and os.path.isfile(image_path))
             table = section_table(heading, 30300 if has_image else 6400)
@@ -396,6 +397,7 @@ def run_pipeline(payload: dict, document=None, combined_path=None) -> dict:
             "location_name": location_name,
             "report_name": payload.get("report_name"),
             "completed_at": payload.get("completed_at"),
+            "stage_dates": payload.get("stage_dates"),
             "task_category": task_category,
             "main_comment": main_comment,
             "field_memo": field_memo,

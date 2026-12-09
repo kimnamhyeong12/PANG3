@@ -29,10 +29,10 @@ def main():
     Image.new('RGB', (200, 160), 'red').save(red)
     Image.new('RGB', (200, 160), 'blue').save(blue)
     reports = [
-        {'location_name': '검증 A현장', 'recorded_at': '2026-10-12', 'progress_status': 'working',
+        {'location_name': '검증 A현장', 'recorded_at': '2026-10-12', 'progress_status': 'working', 'stage_dates':{'during':'2026-10-12'},
          'field_memo': '첫날의 메모', 'field_photos': [{'path': str(red), 'comment': '작업 중|첫날 사진'}]},
         {'location_name': '검증 B현장', 'recorded_at': '2026-10-13', 'progress_status': 'complete',
-         'report_name': '수정한 보고서 이름', 'completed_at': '2026-10-13T14:35:23',
+         'report_name': '수정한 보고서 이름', 'completed_at': '2026-10-13T14:35:23', 'stage_dates':{'after':'2026-10-13'},
          'field_memo': '둘째날의 메모', 'field_photos': [{'path': str(blue), 'comment': '작업 후|둘째날 사진'}]},
     ]
     result = run_pipeline({'reports': reports, 'output_dir': str(output)})
@@ -44,11 +44,11 @@ def main():
         for value in ['검증 A현장', '검증 B현장', '첫날의 메모', '둘째날의 메모', '첫날 사진', '둘째날 사진', '2026-10-12', '2026-10-13', '작업 중', '작업 후']:
             assert value in text, value
         assert '수정한 보고서 이름' in text
-        assert '작업처리시간' in text
+        assert '작업일자' in text and '작업처리시간' not in text
         assert '위치도 및 현장사진(수정한 보고서 이름)' in text
         assert '조치결과' in text
         assert '작성일자' not in text
-        assert '2026-10-13 14:35:23' in text
+        assert '작업 후(2026-10-13)' in text and '14:35:23' not in text
         images = [name for name in package.namelist() if name.startswith('BinData/')]
         assert len(images) >= 2, images
         assert len({package.read(name) for name in images}) >= 2, 'Two visits must not share an overwritten image'

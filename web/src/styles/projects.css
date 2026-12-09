@@ -751,6 +751,12 @@ li.pj-task-row {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: 12px;
 }
+.re-work-photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--border);border-left:1px solid var(--border);margin:16px 0}
+.re-work-photo-grid>div,.re-work-photo-grid>figure{border-right:1px solid var(--border);border-bottom:1px solid var(--border);margin:0;min-width:0}
+.re-work-location{grid-column:1/-1;text-align:center}.re-work-location .re-photo{width:100%;aspect-ratio:2.5;object-fit:contain;display:block}
+.re-work-location figcaption,.re-work-date{padding:10px 5px;text-align:center;font-size:12px;overflow-wrap:anywhere}
+.re-work-stage .re-photo-frame{border-radius:0;aspect-ratio:1.1}.re-work-stage .re-photo-frame .re-photo{object-fit:contain}
+.re-work-missing{min-height:120px;display:grid;place-items:center;color:var(--text-soft);font-size:12px}
 .re-photo-cell {
   margin: 0;
   min-width: 0;

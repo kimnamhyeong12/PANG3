@@ -54,6 +54,7 @@ public class TaskProgressService {
         TaskProgress replay = replay(task, creationKey, creationHash);
         if (replay != null) return toResponseMap(replay, task);
         TaskProgress progress = editableProgress(task, parseLong(request.getParameter("progressId")), parseLong(request.getParameter("expectedLatestProgressId")));
+        String previousStatus=progress.getProgressStatus();
         if(progress.getProgressId()==null) taskService.consumeTrialReport(performerId);
         if (creationKey != null) { progress.setCreationRequestKey(creationKey); progress.setCreationRequestHash(creationHash); }
         validateRevision(progress, request.getParameter("expectedRevision"));
@@ -90,6 +91,7 @@ public class TaskProgressService {
             item.put("path", savedPath);
             item.put("comment", i < comments.size() ? comments.get(i) : "");
             item.put("performedByUserId", performerId);
+            ReportStageDates.stampPhoto(item,photo);
             fieldPhotos.add(item);
         }
 
@@ -103,6 +105,7 @@ public class TaskProgressService {
             fieldPhotos = PhotoSlots.merge(manifest, previousPhotos, fieldPhotos);
         }
         progress.setFieldPhotos(fieldPhotos);
+        ReportStageDates.recordCurrentStage(progress,previousStatus);
         syncReportStatus(task, progress);
         progress.setReportFilePath(null);
 
@@ -123,6 +126,7 @@ public class TaskProgressService {
         TaskProgress replay = replay(task, creationKey, creationHash);
         if (replay != null) return toResponseMap(replay, task);
         TaskProgress progress = editableProgress(task, parseLong(str(body.get("progressId"))), parseLong(str(body.get("expectedLatestProgressId"))));
+        String previousStatus=progress.getProgressStatus();
         if(progress.getProgressId()==null) taskService.consumeTrialReport(performerId);
         if (creationKey != null) { progress.setCreationRequestKey(creationKey); progress.setCreationRequestHash(creationHash); }
         validateRevision(progress, str(body.get("expectedRevision")));
@@ -155,11 +159,19 @@ public class TaskProgressService {
                     normalized.put("path", fileStorageService.resolveTaskFile(taskId, path != null ? path.toString() : (uri == null ? null : uri.toString())));
                     normalized.put("comment", photoMap.get("comment"));
                     normalized.put("performedByUserId", performerId);
+                    // Preserve server dates when old clients resend an existing photo path.
+                    if(progress.getFieldPhotos()!=null) for(var old:progress.getFieldPhotos()) {
+                        if(java.util.Objects.equals(old.get("path"),normalized.get("path"))) {
+                            if(old.get("recordedAt")!=null) normalized.put("recordedAt",old.get("recordedAt"));
+                            if(old.get("capturedOn")!=null) normalized.put("capturedOn",old.get("capturedOn"));
+                        }
+                    }
                     normalizedPhotos.add(normalized);
                 }
             }
         }
         progress.setFieldPhotos(normalizedPhotos);
+        ReportStageDates.recordCurrentStage(progress,previousStatus);
 
         syncReportStatus(task, progress);
         progress.setReportFilePath(null);
@@ -439,6 +451,7 @@ public class TaskProgressService {
         result.put("completedAt", progress.getCompletedAt() != null ? progress.getCompletedAt()
                 : "complete".equalsIgnoreCase(progress.getProgressStatus()) && isCurrentRecord(task, progress) ? task.getCompletedAt() : null);
         result.put("createdAt", progress.getCreatedAt());
+        result.put("stageDates",ReportStageDates.of(progress));
 
         result.put("detailAddress", task.getDetailAddress());
         result.put("roadAddress", task.getRoadAddress());

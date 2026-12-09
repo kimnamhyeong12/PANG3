@@ -115,8 +115,11 @@ public class PhotoLocationService {
         progress.setLocationAddress(roadAddress == null ? null : roadAddress.trim());
         progress.setProgressStatus("pending");
         progress.setMainComment(""); progress.setFieldMemo("");
-        progress.setFieldPhotos(List.of(Map.of("type", "before", "path", savedPath,
-                "comment", "작업 전|", "performedByUserId", userId)));
+        Map<String,Object> initialPhoto=new HashMap<>(Map.of("type", "before", "path", savedPath,
+                "comment", "작업 전|", "performedByUserId", userId));
+        ReportStageDates.stampPhoto(initialPhoto,photo);
+        progress.setFieldPhotos(List.of(initialPhoto));
+        ReportStageDates.recordCurrentStage(progress);
         reports.saveAndFlush(progress);
         return Map.of("taskId", taskId, "progressId", progress.getProgressId(),
                 "name", displayName, "lat", lat, "lng", lng,

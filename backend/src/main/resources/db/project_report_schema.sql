@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS account_erasure_files (
 );
 ALTER TABLE task ADD COLUMN IF NOT EXISTS project_place_id bigint;
 CREATE INDEX IF NOT EXISTS idx_task_project_place ON task(project_place_id);
+ALTER TABLE task_progress ADD COLUMN IF NOT EXISTS work_stage_dates jsonb;
 
 -- Run as schema owner before deploying billing code (runtime role has no DDL privilege).
 ALTER TABLE users ADD COLUMN IF NOT EXISTS registered_at timestamptz NOT NULL DEFAULT now();

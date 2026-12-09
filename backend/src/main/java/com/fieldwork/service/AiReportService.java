@@ -56,6 +56,7 @@ public class AiReportService {
         payload.put("report_name", progress.getReportName());
         var completedAt = progress.getCompletedAt();
         payload.put("completed_at", completedAt == null ? "" : completedAt.toString());
+        payload.put("stage_dates",ReportStageDates.of(progress));
         payload.put("task_category", firstNonBlank(task.getTaskCategory(), "현장 점검"));
         payload.put("latitude", progress.getLatitude() != null ? progress.getLatitude() : task.getLat());
         payload.put("longitude", progress.getLongitude() != null ? progress.getLongitude() : task.getLng());

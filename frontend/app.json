@@ -12,7 +12,7 @@
       "web"
     ],
     "android": {
-      "versionCode": 4,
+      "versionCode": 5,
       "adaptiveIcon": {
         "foregroundImage": "./assets/pinwork/adaptive-foreground.png",
         "backgroundColor": "#2F6FED"

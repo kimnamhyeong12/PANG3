@@ -94,16 +94,52 @@ def overview_map(doc, path: str, work_dir: Path) -> None:
 
 
 SLOTS = ("작업 전", "작업 중", "작업 후")
-PHOTO_W, PHOTO_H = 20835, 14324  # 2칸 표 한 칸 (건별 보고서 사진 비율 1600:1100)
+PHOTO_W, PHOTO_H = 13718, 15089  # Additional photographs retain the 1000:1100 canvas ratio.
+
+
+def period_text(period: dict) -> str:
+    start,end=period.get("from"),period.get("to")
+    return "완료일 미기록" if not start and not end else str(start) if start==end else f"{start or '미기록'} ~ {end or '미기록'}"
+
+
+def work_photo_grid(doc, map_path: str | None, cells: list[dict]) -> None:
+    """One full-width location map above three before/during/after columns."""
+    table=doc.add_table(rows=4,cols=3,width=FULL_WIDTH)
+    table.set_column_widths([15118,15118,15118])
+    table.merge_cells(0,0,0,2)
+    table.merge_cells(1,0,1,2)
+    table.element.set("pageBreak","TABLE")
+    width=FULL_WIDTH-1800
+    height=int(width*700/1600)
+    map_cell=table.rows[0].cells[0]
+    map_cell.set_size(height=height+1000)
+    if map_path:
+        with open(map_path,"rb") as image: ref=doc.add_image(image.read(),"jpg")
+        map_cell.paragraphs[0].add_picture(ref,width=width,height=height)
+    else: table.set_cell_text(0,0,"위치도 미등록")
+    table.rows[1].cells[0].set_size(height=1700)
+    table.set_cell_text(1,0,"위치도")
+    for index,entry in enumerate(cells):
+        photo_cell=table.rows[2].cells[index]
+        photo_width=15118-1400
+        photo_height=int(photo_width*1100/1000)
+        photo_cell.set_size(height=photo_height+800)
+        if entry["path"]:
+            with open(entry["path"],"rb") as image: ref=doc.add_image(image.read(),"jpg")
+            photo_cell.paragraphs[0].add_picture(ref,width=photo_width,height=photo_height)
+        else: table.set_cell_text(2,index,"사진 미등록")
+        table.rows[3].cells[index].set_size(height=3200)
+        table.set_cell_text(3,index,entry["label"])
+    doc.add_paragraph()
 
 
 def photo_grid(doc, cells: list[dict]) -> None:
-    """cells: [{"path": 정리된 jpg 또는 None, "label": "작업 전"}] — 2칸씩 한 줄, 사진 아래 이름 칸."""
-    for i in range(0, len(cells), 2):
-        chunk = cells[i:i + 2]
-        table = doc.add_table(rows=2, cols=2, width=FULL_WIDTH)
-        table.set_column_widths([22677, 22677])
-        for c in range(2):
+    """cells: [{"path": 정리된 jpg 또는 None, "label": "작업 전"}] — 3칸씩 한 줄, 사진 아래 이름 칸."""
+    for i in range(0, len(cells), 3):
+        chunk = cells[i:i + 3]
+        table = doc.add_table(rows=2, cols=3, width=FULL_WIDTH)
+        table.set_column_widths([15118, 15118, 15118])
+        for c in range(3):
             cell = chunk[c] if c < len(chunk) else {"path": None, "label": ""}
             table.set_cell_shading(0, c, "#F8FAFC")
             table.rows[0].cells[c].set_size(height=PHOTO_H)
@@ -132,7 +168,7 @@ def append_item(doc, item: dict, number: int, work_dir: Path) -> None:
     groups, extra = {slot: [] for slot in SLOTS}, []
     for idx, photo in enumerate(item.get("photo_files") or []):
         target = str(work_dir / f"p{number}_{idx}.jpg")
-        if not sanitize_image(photo.get("path"), target, canvas_size=(1600, 1100), fit_mode="contain"):
+        if not sanitize_image(photo.get("path"), target, canvas_size=(1000, 1100), fit_mode="contain"):
             continue
         entry = {"path": target, "comment": str(photo.get("comment") or "").strip()}
         (groups[photo["slot"]] if photo.get("slot") in groups else extra).append(entry)
@@ -140,15 +176,16 @@ def append_item(doc, item: dict, number: int, work_dir: Path) -> None:
     map_path = None
     if item.get("map_file"):
         target = str(work_dir / f"m{number}.jpg")
-        map_path = sanitize_image(item["map_file"], target, canvas_size=(1600, 1100), fit_mode="cover") and target
+        map_path = sanitize_image(item["map_file"], target, canvas_size=(1600, 700), fit_mode="contain") and target
 
-    # 단계마다 첫 사진이 4칸에 들어가고, 남는 사진은 아래에 2칸씩 이어 붙인다
-    cells = [{"path": map_path, "label": "위치도"}]
-    cells.extend({"path": groups[slot][0]["path"] if groups[slot] else None, "label": slot} for slot in SLOTS)
+    # 단계마다 첫 사진이 4칸에 들어가고, 남는 사진은 아래에 3칸씩 이어 붙인다
+    work_photo_grid(doc,map_path,[{"path":groups[slot][0]["path"] if groups[slot] else None,
+        "label":f"{slot}({(item.get('stageDates') or {}).get(key) or '날짜 미기록'})"} for key,slot in zip(("before","during","after"),SLOTS)])
+    cells = []
     more = [(slot, entry) for slot in SLOTS for entry in groups[slot][1:]] + [("현장사진", entry) for entry in extra]
     for k, (label, entry) in enumerate(more):
         cells.append({"path": entry["path"], "label": f"{label} ({k + 1})" if label == "현장사진" else label})
-    photo_grid(doc, cells)
+    if cells: photo_grid(doc, cells)
 
     memo = [line.strip() for line in str(item.get("comment") or "").splitlines() if line.strip()]
     for slot in SLOTS:
@@ -194,6 +231,7 @@ def build(payload: dict) -> str:
         key_value_table(doc, [
             ("프로젝트", text(project.get("name"))),
             ("작성날짜", day(report.get("createdAt") or report.get("updatedAt"))),
+            ("보고 대상 기간", period_text(summary.get("period") or {})),
             ("총 건수", f"{text(summary.get('totalCount'), '0')}건"),
             ("작성자", ", ".join(str(a) for a in (summary.get("authors") or [])) or "-"),
         ])
@@ -208,6 +246,7 @@ def build(payload: dict) -> str:
             for item in section.get("items") or []:
                 number += 1
                 rows.append([str(number), text(item.get("address")), text(section.get("label")), day(item.get("completedAt"))])
+        rows.sort(key=lambda row: (row[3] if row[3]!="-" else "9999",int(row[0])))
         if rows:
             grid_table(doc, ["번호", "위치", GROUP_BY_LABELS.get(group_by, "구분"), "완료일"], rows, [4000, 25354, 9000, 7000])
         else:

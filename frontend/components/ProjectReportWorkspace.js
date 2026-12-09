@@ -12,6 +12,7 @@ import { showAlert } from './CustomAlert';
 import { downloadCompiledReportHwpx } from '../utils/compiledReportDownload';
 import CompiledReportViewScreen from '../screens/CompiledReportViewScreen';
 import ProjectReportMap from './ProjectReportMap';
+import {REPORT_STAGES,stageLabel,reportPeriod,reportLocations} from '../utils/compiledReportPresentation';
 import { ProjectFilters, ProjectModal, ProjectError, ProjectLoading, ProjectCheckRow, PrimaryButton, SecondaryButton, projectStyles as s } from './ProjectNativeUI';
 
 export default function ProjectReportWorkspace({ project, tasks, userId, reportId, onClose, onOpenReport, onChanged, onDirtyChange, onEditReport, onScrollToItem }) {
@@ -44,6 +45,7 @@ export default function ProjectReportWorkspace({ project, tasks, userId, reportI
   const pool = useMemo(() => (rows || []).filter(row => outside ? !linked.has(String(row.taskId)) : linked.has(String(row.taskId))), [rows, linked, outside]);
   const visible = filterProjectRecords(pool, filters);
   const items = (document?.sections || []).flatMap(section => section.items || []);
+  const locations=reportLocations(document?.sections);
   const act = async action => {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError('');
@@ -114,13 +116,24 @@ export default function ProjectReportWorkspace({ project, tasks, userId, reportI
         ? <SecondaryButton title="수정본 만들기" disabled={!canAct} onPress={() => act(async () => { const result = await reviseCompiledReport(reportId, userId); if (mounted.current) { onChanged(); onOpenReport(result.reportId); } })}/>
         : <PrimaryButton title="확정하기" disabled={!canAct || !items.length} onPress={() => showAlert('보고서 확정', '현재 내용으로 확정합니다. 이후 변경은 새 버전에서 할 수 있습니다.', [{ text: '취소', style: 'cancel' }, { text: '확정하기', onPress: () => act(async () => { await finalizeCompiledReport(reportId, userId); refresh(); }) }])}/>)}
       </View>
+      <Text style={s.meta}>보고 대상 기간: {reportPeriod(document?.summary)}</Text>
+      <Text style={s.label}>위치 목록 · 완료일 오름차순</Text>
+      {locations.map(({item,number})=><TouchableOpacity key={item.progressId} onPress={()=>{if(itemPositions.current[number]!=null) onScrollToItem?.(workspaceTop.current+itemPositions.current[number]);}}><Text style={s.meta}>{number}. {item.address || '-'} · {item.completedAt?.slice(0,10) || '완료일 미기록'}</Text></TouchableOpacity>)}
       {items.map((item, index) => <View key={item.progressId} onLayout={event => { itemPositions.current[index + 1] = event.nativeEvent.layout.y; }} style={[s.panel, activeMarker === index + 1 && { borderColor: '#7A5BD6', borderWidth: 2 }]}>
         <View style={s.heading}><Text style={s.headingText}>{index + 1}. {item.title}</Text>
           {!readonly && <><TouchableOpacity disabled={!canAct || index === 0} style={s.icon} accessibilityLabel={`${item.title} 위로`} onPress={() => move(index, -1)}><Ionicons name="chevron-up" color={index ? colors.primary : colors.textFaint} size={18}/></TouchableOpacity>
             <TouchableOpacity disabled={!canAct || index === items.length - 1} style={s.icon} accessibilityLabel={`${item.title} 아래로`} onPress={() => move(index, 1)}><Ionicons name="chevron-down" color={index < items.length - 1 ? colors.primary : colors.textFaint} size={18}/></TouchableOpacity></>}
         </View><Text style={s.meta}>{[item.address, item.author?.name].filter(Boolean).join(' · ')}</Text>
-        {!!item.locationMapImage && <ProtectedImage source={{ uri: resolveApiUrl(item.locationMapImage) }} style={{ width: '100%', height: 170, borderRadius: 10 }} resizeMode="contain"/>}
-        {!!item.photos?.length && <View style={{ flexDirection: 'row', gap: 6 }}>{item.photos.map((photo, photoIndex) => <View key={`${photo.index ?? photoIndex}:${photo.url}`} style={{ flex: 1, minWidth: 0, gap: 5 }}><ProtectedImage source={{ uri: resolveApiUrl(photo.url) }} style={{ width: '100%', aspectRatio: 0.8, borderRadius: 8 }} resizeMode="cover"/><Text style={[s.meta, { textAlign: 'center' }]}>{photo.slot}</Text></View>)}</View>}
+        <View style={{borderWidth:1,borderColor:colors.line}}>
+          <Text style={[s.meta,{textAlign:'center'}]}>위치도</Text>
+          <ProtectedImage source={{uri:resolveApiUrl(item.locationMapImage || `/api/local-reports/compiled/${reportId}/map/${index}`)}} style={{width:'100%',height:190}} resizeMode="contain"/>
+          <View style={{flexDirection:'row'}}>{REPORT_STAGES.map(stage=><View key={stage.key} style={{flex:1,minWidth:0,borderWidth:0.5,borderColor:colors.line,padding:4,gap:5}}>
+            {(item.photos||[]).filter(photo=>photo.slot===stage.label).map((photo,photoIndex)=><ProtectedImage key={`${photo.index??photoIndex}:${photo.url}`} source={{uri:resolveApiUrl(photo.url)}} style={{width:'100%',aspectRatio:0.8}} resizeMode="contain"/>)}
+            {!(item.photos||[]).some(photo=>photo.slot===stage.label)&&<Text style={[s.meta,{textAlign:'center',paddingVertical:25}]}>사진 미등록</Text>}
+            <Text style={[s.meta,{textAlign:'center'}]}>{stageLabel(item,stage)}</Text>
+          </View>)}</View>
+        </View>
+        {(item.photos||[]).filter(photo=>!REPORT_STAGES.some(stage=>stage.label===photo.slot)).map((photo,extraIndex)=><View key={`extra:${extraIndex}`}><ProtectedImage source={{uri:resolveApiUrl(photo.url)}} style={{width:'100%',height:180}} resizeMode="contain"/><Text style={s.meta}>{photo.comment || '추가 현장사진'}</Text></View>)}
         <Text style={s.label}>본문</Text><Text style={[s.meta, { color: colors.text }]}>{item.comment || '-'}</Text>
         {!readonly && <SecondaryButton title="보기 · 수정" disabled={!canAct} onPress={() => onEditReport?.({ ...(rows || []).find(row => String(row.progressId) === String(item.progressId)), taskId: item.taskId, progressId: item.progressId, reportName: item.title, latitude: item.lat, longitude: item.lng, roadAddress: item.address })}/>}
       </View>)}

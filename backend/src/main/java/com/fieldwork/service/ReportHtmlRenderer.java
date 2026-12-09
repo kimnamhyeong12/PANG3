@@ -89,6 +89,7 @@ public class ReportHtmlRenderer {
         Map<String, Object> project = map(json.get("project"));
         Map<String, Object> summary = map(json.get("summary"));
         Map<String, Object> period = map(summary.get("period"));
+        boolean compiled=report.get("reportId")!=null;
         List<Map<String, Object>> sections = (List<Map<String, Object>>) (List<?>) list(json.get("sections"));
         Map<String, String> photoCache = new HashMap<>();
         Map<String, String> authorColors = new LinkedHashMap<>();
@@ -112,20 +113,21 @@ public class ReportHtmlRenderer {
         html.append("작성날짜 ").append(esc(Objects.toString(report.get("createdAt"), Objects.toString(report.get("updatedAt"), "-")).split("T")[0]))
                 .append(" · 총 ").append(esc(summary.get("totalCount"))).append("건")
                 .append(" · 작성자 ").append(esc(authors.isEmpty() ? "-" : String.join(", ", authors.stream().map(String::valueOf).toList())))
-                .append("</div></header>\n");
+                .append("</div>");
+        if(compiled) html.append("<div class=\"rp-sub\">보고 대상 기간: ").append(esc(periodText(period))).append("</div>");
+        html.append("</header>\n");
 
         // map (pins numbered like cards) + location table fallback
         List<Map<String, Object>> markers = new ArrayList<>();
         StringBuilder locationRows = new StringBuilder();
+        List<Map<String,Object>> locations=new ArrayList<>();
         int number = 0;
         for (Map<String, Object> section : sections) {
             for (Object raw : list(section.get("items"))) {
                 Map<String, Object> item = map(raw);
                 number++;
                 String color = authorColor(authorColors, map(item.get("author")));
-                locationRows.append("<tr data-n=\"").append(number).append("\" title=\"눌러서 이 항목으로 이동\"><td class=\"rp-num\">").append(number).append("</td><td>")
-                        .append(esc(orDash(item.get("address")))).append("</td><td>").append(esc(section.get("label")))
-                        .append("</td><td>").append(esc(date(item.get("completedAt")))).append("</td></tr>");
+                locations.add(Map.of("n",number,"item",item,"label",Objects.toString(section.get("label"),"")));
                 if (item.get("lat") instanceof Number lat && item.get("lng") instanceof Number lng) {
                     Map<String, Object> marker = new LinkedHashMap<>();
                     marker.put("n", number);
@@ -136,6 +138,13 @@ public class ReportHtmlRenderer {
                     markers.add(marker);
                 }
             }
+        }
+        locations.sort(java.util.Comparator.comparing(row -> Objects.toString(map(row.get("item")).get("completedAt"),"9999")));
+        for(var row:locations) {
+            var item=map(row.get("item"));
+            locationRows.append("<tr data-n=\"").append(row.get("n")).append("\" title=\"눌러서 이 항목으로 이동\"><td class=\"rp-num\">").append(row.get("n")).append("</td><td>")
+                    .append(esc(orDash(item.get("address")))).append("</td><td>").append(esc(row.get("label")))
+                    .append("</td><td>").append(esc(date(item.get("completedAt")))).append("</td></tr>");
         }
         html.append("<section class=\"rp-sec rp-mapbox\">");
         StaticMapService.MapImage mapImage = overviewMap(json);
@@ -173,7 +182,7 @@ public class ReportHtmlRenderer {
             for (Object raw : rows) {
                 number++;
                 Map<String, Object> item = map(raw);
-                appendCard(html, item, number, authorColor(authorColors, map(item.get("author"))), photoCache);
+                appendCard(html, item, number, authorColor(authorColors, map(item.get("author"))), photoCache,compiled);
             }
             html.append("</section>\n");
         }
@@ -188,7 +197,7 @@ public class ReportHtmlRenderer {
         return html.toString();
     }
 
-    private void appendCard(StringBuilder html, Map<String, Object> item, int number, String color, Map<String, String> photoCache) {
+    private void appendCard(StringBuilder html, Map<String, Object> item, int number, String color, Map<String, String> photoCache,boolean compiled) {
         Map<String, Object> author = map(item.get("author"));
         String title = Objects.toString(item.get("title"), "").trim();
         html.append("<article class=\"rp-card\" id=\"item-").append(number).append("\"><div class=\"rp-card-head\">")
@@ -199,16 +208,23 @@ public class ReportHtmlRenderer {
                 .append(" · ").append(esc(author.get("name")));
         if (item.get("category") != null) html.append(" · ").append(esc(item.get("category")));
         html.append("</div></div></div>");
+        if(compiled) {
+            appendCompiledGrid(html,item,photoCache);
+            String comment=Objects.toString(item.get("comment"),"").trim();
+            html.append("<div class=\"rp-label\">본문</div><p class=\"rp-text\">").append(comment.isEmpty()?"-":multiline(comment)).append("</p></article>\n");
+            return;
+        }
         StringBuilder photos = new StringBuilder();
         for (Object raw : list(item.get("photos"))) {
             Map<String, Object> photo = map(raw);
             String src = embed(Objects.toString(photo.get("url"), null), photoCache);
             if (src == null) continue;
             String slot = Objects.toString(photo.get("slot"), "");
+            String slotLabel=ReportStageDates.label(map(item.get("stageDates")),slotClass(slot));
             String caption = Objects.toString(photo.get("comment"), "").trim();
             photos.append("<figure><div class=\"rp-img\"><img src=\"").append(src).append("\" alt=\"")
                     .append(esc((slot + " " + caption).trim())).append("\">");
-            if (!slot.isEmpty()) photos.append("<span class=\"rp-slot rp-slot-").append(slotClass(slot)).append("\">").append(esc(slot)).append("</span>");
+            if (!slot.isEmpty()) photos.append("<span class=\"rp-slot rp-slot-").append(slotClass(slot)).append("\">").append(esc(slotLabel)).append("</span>");
             photos.append("</div>");
             if (!caption.isEmpty()) photos.append("<figcaption>").append(multiline(caption)).append("</figcaption>");
             photos.append("</figure>");
@@ -230,6 +246,41 @@ public class ReportHtmlRenderer {
         html.append("<div class=\"rp-label\">본문</div><p class=\"rp-text\">")
                 .append(comment.isEmpty() ? "-" : multiline(comment)).append("</p>");
         html.append("</div></div></article>\n");
+    }
+
+    private static String periodText(Map<String,Object> period) {
+        String from=Objects.toString(period.get("from"),""),to=Objects.toString(period.get("to"),"");
+        return from.isBlank()&&to.isBlank()?"완료일 미기록":from.equals(to)?from:(from.isBlank()?"미기록":from)+" ~ "+(to.isBlank()?"미기록":to);
+    }
+    private void appendCompiledGrid(StringBuilder html,Map<String,Object> item,Map<String,String> cache) {
+        String mapSource=embed(Objects.toString(item.get("locationMapImage"),null),cache);
+        if(mapSource==null) {
+            var image=singleMap(item.get("lat"),item.get("lng"));
+            if(image!=null) mapSource="data:image/jpeg;base64,"+Base64.getEncoder().encodeToString(image.jpeg());
+        }
+        html.append("<div class=\"rp-compiled-grid\"><figure class=\"rp-compiled-map\">");
+        if(mapSource!=null) html.append("<img alt=\"위치도\" src=\"").append(mapSource).append("\">");
+        else html.append("<div class=\"rp-missing\">위치도 미등록</div>");
+        html.append("<figcaption>위치도</figcaption></figure>");
+        for(int i=0;i<3;i++) {
+            String label=ReportStageDates.LABELS.get(i),type=ReportStageDates.TYPES.get(i); boolean found=false;
+            html.append("<figure class=\"rp-compiled-stage\">");
+            for(Object raw:list(item.get("photos"))) {
+                var photo=map(raw); if(!label.equals(photo.get("slot"))) continue;
+                String src=embed(Objects.toString(photo.get("url"),null),cache); if(src==null) continue;
+                found=true; html.append("<img src=\"").append(src).append("\" alt=\"").append(esc(label)).append("\">");
+                if(photo.get("comment")!=null) html.append("<p>").append(multiline(photo.get("comment").toString())).append("</p>");
+            }
+            if(!found) html.append("<div class=\"rp-missing\">사진 미등록</div>");
+            html.append("<figcaption>").append(esc(ReportStageDates.label(map(item.get("stageDates")),type))).append("</figcaption></figure>");
+        }
+        html.append("</div>");
+        for(Object raw:list(item.get("photos"))) {
+            var photo=map(raw); if(ReportStageDates.LABELS.contains(Objects.toString(photo.get("slot"),""))) continue;
+            String src=embed(Objects.toString(photo.get("url"),null),cache); if(src==null) continue;
+            html.append("<figure class=\"rp-extra\"><img style=\"max-width:100%\" src=\"").append(src).append("\" alt=\"추가 현장사진\"><figcaption>")
+                    .append(multiline(Objects.toString(photo.get("comment"),""))).append("</figcaption></figure>");
+        }
     }
 
     private static String authorColor(Map<String, String> colors, Map<String, Object> author) {
@@ -432,6 +483,11 @@ public class ReportHtmlRenderer {
             .rp-no{flex:none;width:30px;height:30px;border-radius:50%;background:#4F9588;border:3px solid #94A3B8;color:#FFFFFF;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
             .rp-meta{color:#607195;font-size:12px;margin-top:2px}
             .rp-photos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+            .rp-compiled-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #CBD5E1;border-left:1px solid #CBD5E1;margin:12px 0}
+            .rp-compiled-grid figure{margin:0;min-width:0;border-right:1px solid #CBD5E1;border-bottom:1px solid #CBD5E1;text-align:center}
+            .rp-compiled-map{grid-column:1/-1}.rp-compiled-map img{width:100%;aspect-ratio:2.5;object-fit:contain;display:block}
+            .rp-compiled-stage img{width:100%;aspect-ratio:1;object-fit:contain;display:block}.rp-compiled-grid figcaption{padding:9px 4px;font-size:12px;overflow-wrap:anywhere}
+            .rp-compiled-grid p{font-size:12px;white-space:normal;padding:0 6px}.rp-missing{min-height:110px;display:grid;place-items:center;color:#64748B;font-size:12px}
             .rp-photos figure{margin:0}
             .rp-img{position:relative;border-radius:10px;overflow:hidden;background:#D5E0EC;aspect-ratio:4/3}
             .rp-img img{display:block;width:100%;height:100%;object-fit:cover}

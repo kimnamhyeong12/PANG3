@@ -399,7 +399,7 @@ public class CompiledReportService {
             labels.put(section[0], section[1]);
             buckets.computeIfAbsent(section[0], key -> new ArrayList<>()).add(row);
             authors.add(projectService.authorName(progress.getPerformedByUserId(), names));
-            LocalDateTime at = projectService.completedAtOf(progress);
+            LocalDateTime at = row.get("completedAt")==null?null:LocalDateTime.parse(row.get("completedAt").toString());
             if (at != null) {
                 if (from == null || at.isBefore(from)) from = at;
                 if (to == null || at.isAfter(to)) to = at;
@@ -511,6 +511,9 @@ public class CompiledReportService {
         row.put("adminDong", task.getAdminDong());
         row.put("category", task.getTaskCategory());
         row.put("completedAt", iso(projectService.completedAtOf(progress)));
+        if(progress.getCompletedAt()!=null) row.put("completedAt",iso(progress.getCompletedAt()));
+        if(progress.getProgressStatus()!=null && !"complete".equals(progress.getProgressStatus())) row.put("completedAt",null);
+        row.put("stageDates",ReportStageDates.of(progress));
         Map<String, Object> author = new LinkedHashMap<>();
         author.put("userId", progress.getPerformedByUserId());
         author.put("name", projectService.authorName(progress.getPerformedByUserId(), names));
@@ -574,6 +577,7 @@ public class CompiledReportService {
             item.put("comment", override != null ? override.toString() : original);
             item.put("commentOverridden", override != null);
             item.put("originalComment", original);
+            item.put("date",ReportStageDates.photoDay(photo));
             result.add(item);
         }
         return result;

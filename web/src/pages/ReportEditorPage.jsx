@@ -28,6 +28,7 @@ import Modal from '../components/Modal.jsx';
 import { MineBadge, ReportStatusBadge } from '../components/project/ProjectBadges';
 import ReportRecordSelection from '../components/project/ReportRecordSelection';
 import ReportMap, { ProtectedPhoto, authorColorMap } from './ProjectsReportMap.jsx';
+import {REPORT_STAGES,stageLabel,reportPeriod,reportLocations} from '../../../frontend/utils/compiledReportPresentation.js';
 import '../styles/projects.css';
 
 const SLOT_CLASS = { '작업 전': 'before', '작업 중': 'during', '작업 후': 'after' };
@@ -80,14 +81,14 @@ function VersionsModal({ reportId, projectId, userId, onClose, onSelect }) {
 }
 
 // 기존 보고서 사진 배치. 편집은 원본 기록의 revision과 권한을 검사한다.
-function PhotoCell({ photo }) {
+function PhotoCell({ photo, hideSlot=false }) {
   return <figure className="re-photo-cell"><div className="re-photo-frame">
     <ProtectedPhoto url={photo.url} alt={photo.slot || '현장 사진'} />
-    {photo.slot && <span className={`re-slot re-slot-${SLOT_CLASS[photo.slot] ?? 'etc'}`}>{photo.slot}</span>}
+    {!hideSlot && photo.slot && <span className={`re-slot re-slot-${SLOT_CLASS[photo.slot] ?? 'etc'}`}>{photo.slot}</span>}
   </div></figure>;
 }
 
-function ItemCard({ item, n, color, active, canEdit, canEditSource, busy, isFirst, isLast, userId, onSave, onMove, onRemove, cardRef }) {
+function ItemCard({ item, n, reportId, color, active, canEdit, canEditSource, busy, isFirst, isLast, userId, onSave, onMove, onRemove, cardRef }) {
   const [title, setTitle] = useState(item.title || '');
   const [body, setBody] = useState(item.comment ?? '');
   useEffect(() => setTitle(item.title || ''), [item.title]);
@@ -145,15 +146,15 @@ function ItemCard({ item, n, color, active, canEdit, canEditSource, busy, isFirs
           </div>
         )}
       </div>
-      {photos.length > 0 ? (
-        <div className="re-photo-grid">
-          {photos.map((p) => (
-            <PhotoCell key={`${p.index}-${p.url}`} photo={p} />
-          ))}
-        </div>
-      ) : (
-        <div className="pj-muted">사진 없음</div>
-      )}
+      <div className="re-work-photo-grid">
+        <figure className="re-work-location"><ProtectedPhoto url={item.locationMapImage || `/api/local-reports/compiled/${reportId}/map/${n-1}`} alt="위치도"/><figcaption>위치도</figcaption></figure>
+        {REPORT_STAGES.map(stage=><div key={stage.key} className="re-work-stage">
+          {photos.filter(photo=>photo.slot===stage.label).map(photo=><PhotoCell key={`${photo.index}-${photo.url}`} photo={photo} hideSlot/>)}
+          {!photos.some(photo=>photo.slot===stage.label)&&<div className="re-work-missing">사진 미등록</div>}
+          <div className="re-work-date">{stageLabel(item,stage)}</div>
+        </div>)}
+      </div>
+      {photos.some(photo=>!REPORT_STAGES.some(stage=>stage.label===photo.slot))&&<div className="re-photo-grid">{photos.filter(photo=>!REPORT_STAGES.some(stage=>stage.label===photo.slot)).map(photo=><PhotoCell key={`${photo.index}-${photo.url}`} photo={photo}/>)}</div>}
       <div className="re-body-label">본문</div>
       {canEditSource ? (
         <>
@@ -395,16 +396,14 @@ export default function ReportEditorPage({ embedded = false, reportId: providedR
         </tr>
       </thead>
       <tbody>
-        {numbered.flatMap((s) =>
-          s.rows.map(({ it, n }) => (
-            <tr key={it.progressId} className="re-location-row" onClick={() => pickCard(n)}>
-              <td>{n}</td>
-              <td>{it.address || '-'}</td>
-              <td>{s.label}</td>
-              <td>{formatDate(it.completedAt)}</td>
+        {reportLocations(sections).map(({item,number,label}) => (
+            <tr key={item.progressId} className="re-location-row" onClick={() => pickCard(number)}>
+              <td>{number}</td>
+              <td>{item.address || '-'}</td>
+              <td>{label}</td>
+              <td>{formatDate(item.completedAt)}</td>
             </tr>
-          ))
-        )}
+          ))}
       </tbody>
     </table>
   );
@@ -455,6 +454,7 @@ export default function ReportEditorPage({ embedded = false, reportId: providedR
         {/* 오른쪽: 보고서 (지도 + 카드) */}
         <div className="re-main">
           <section className="panel re-summary">
+            <p>보고 대상 기간: {reportPeriod(summary)}</p>
             <div className="pj-muted">
               총 {summary.totalCount ?? allItems.length}건 · 작성자{' '}
               {(summary.authors ?? []).join(', ') || '-'}
@@ -490,6 +490,7 @@ export default function ReportEditorPage({ embedded = false, reportId: providedR
                   <ItemCard
                     key={it.progressId}
                     item={it}
+                    reportId={reportId}
                     n={n}
                     color={colors.get(it.author?.name ?? '-')}
                     active={activeN === n}

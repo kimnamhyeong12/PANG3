@@ -27,6 +27,7 @@ function load(file, mocks = {}) {
     if (name === '@expo/vector-icons') return { Ionicons: 'Icon' };
     if (name.endsWith('/design')) return { colors: {}, workStatus: () => ({}) };
     if (name.endsWith('/projectWorkflow')) return workflow;
+    if (name.endsWith('/compiledReportPresentation')) return presentation;
     if (name.endsWith('/useLiveRevision')) return () => 0;
     if (name.endsWith('/screenBack')) return { useScreenBackHandler() {} };
     if (name.endsWith('/CustomAlert')) return { showAlert: (...args) => alerts.push(args) };
@@ -36,6 +37,7 @@ function load(file, mocks = {}) {
   return result.exports;
 }
 const workflow = load('utils/projectWorkflow.js');
+const presentation = load('utils/compiledReportPresentation.js');
 function mount(Component, props) {
   const h = { cursor: 0, slots: [], effects: [], pending: [], tree: null };
   h.render = () => { h.cursor = 0; current = h; h.tree = Component(props); current = null; const effects = h.pending.splice(0); effects.forEach(fn => fn()); return h.tree; };

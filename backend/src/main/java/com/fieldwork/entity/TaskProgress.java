@@ -12,6 +12,11 @@ import java.util.Map;
 @Entity
 @Table(name = "task_progress", uniqueConstraints = @UniqueConstraint(name="uk_progress_creation_request",columnNames={"task_id","creation_request_key"}))
 public class TaskProgress {
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name="work_stage_dates",columnDefinition="jsonb")
+    private Map<String,String> workStageDates;
+    public Map<String,String> getWorkStageDates() { return workStageDates; }
+    public void setWorkStageDates(Map<String,String> dates) { workStageDates=dates; }
     @Column(name="creation_request_key", length=80) private String creationRequestKey;
     @Column(name="creation_request_hash", length=64) private String creationRequestHash;
     public String getCreationRequestHash() { return creationRequestHash; }
