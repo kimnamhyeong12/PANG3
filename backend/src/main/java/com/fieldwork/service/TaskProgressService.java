@@ -54,6 +54,7 @@ public class TaskProgressService {
         TaskProgress replay = replay(task, creationKey, creationHash);
         if (replay != null) return toResponseMap(replay, task);
         TaskProgress progress = editableProgress(task, parseLong(request.getParameter("progressId")), parseLong(request.getParameter("expectedLatestProgressId")));
+        if(progress.getProgressId()==null) taskService.consumeTrialReport(performerId);
         if (creationKey != null) { progress.setCreationRequestKey(creationKey); progress.setCreationRequestHash(creationHash); }
         validateRevision(progress, request.getParameter("expectedRevision"));
         List<Map<String, Object>> previousPhotos = progress.getFieldPhotos();
@@ -122,6 +123,7 @@ public class TaskProgressService {
         TaskProgress replay = replay(task, creationKey, creationHash);
         if (replay != null) return toResponseMap(replay, task);
         TaskProgress progress = editableProgress(task, parseLong(str(body.get("progressId"))), parseLong(str(body.get("expectedLatestProgressId"))));
+        if(progress.getProgressId()==null) taskService.consumeTrialReport(performerId);
         if (creationKey != null) { progress.setCreationRequestKey(creationKey); progress.setCreationRequestHash(creationHash); }
         validateRevision(progress, str(body.get("expectedRevision")));
         progress.setTask(task);

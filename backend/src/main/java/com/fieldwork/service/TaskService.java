@@ -29,6 +29,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class TaskService {
+    @org.springframework.beans.factory.annotation.Autowired private SubscriptionAccessService subscriptionAccess;
+    public void consumeTrialReport(Long userId) { if(subscriptionAccess!=null) subscriptionAccess.consume(userId,true); }
     public static final int DAILY_VISIT_LIMIT = 10;
     public static LocalDate today() { return LocalDate.now(java.time.ZoneId.of("Asia/Seoul")); }
 
@@ -141,6 +143,7 @@ public class TaskService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getForFrontend(Long userId, Long groupId) {
+        boolean teamAccess=subscriptionAccess==null || subscriptionAccess.status(userId).groupAccess();
         User user = getUser(userId);
         List<Task> owned = new java.util.ArrayList<>(taskRepository.findByCurrentAssigneeOrderByTaskIdDesc(user));
         taskRepository.findByCurrentAssigneeIsNullOrderByTaskIdDesc().stream()
@@ -150,6 +153,7 @@ public class TaskService {
                 })
                 .forEach(owned::add);
         return owned.stream()
+                .filter(task -> teamAccess || task.getGroup()==null || task.getGroup().isPersonal())
                 .filter(task -> task.getGroup() == null || groupMemberRepository.existsByGroupAndUser(task.getGroup(), user))
                 .sorted((left, right) -> right.getTaskId().compareTo(left.getTaskId()))
                 .map(this::toFrontendMap)
@@ -160,6 +164,7 @@ public class TaskService {
     public List<Map<String, Object>> getGroupLocations(Long groupId, Long userId) {
         User user = getUser(userId);
         WorkGroup group = getGroup(groupId);
+        if(subscriptionAccess!=null) subscriptionAccess.requireWorkspace(userId,group);
         if (!groupMemberRepository.existsByGroupAndUser(group, user)) {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "그룹 구성원이 아닙니다.");
         }
@@ -171,6 +176,7 @@ public class TaskService {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getChangedLocations(Long groupId, Long userId, List<Long> ids) {
         User user = getUser(userId); WorkGroup group = getGroup(groupId);
+        if(subscriptionAccess!=null) subscriptionAccess.requireWorkspace(userId,group);
         if (!groupMemberRepository.existsByGroupAndUser(group, user))
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "그룹 구성원이 아닙니다.");
         return taskRepository.findAllById(ids).stream().filter(t -> t.getGroup() != null && groupId.equals(t.getGroup().getGroupId()))
@@ -195,6 +201,7 @@ public class TaskService {
 
     public void requireEditor(Long taskId, Long userId) {
         Task task = getById(taskId);
+        if(subscriptionAccess!=null) subscriptionAccess.requireWorkspace(userId,task.getGroup());
         User owner = currentAssignee(task);
         if (userId == null || owner == null || !userId.equals(owner.getUserId())
                 || (task.getGroup() != null && !groupMemberRepository.existsByGroupAndUser(task.getGroup(), owner))) {
@@ -208,6 +215,7 @@ public class TaskService {
     }
 
     public void requireReader(Task task, Long userId) {
+        if(subscriptionAccess!=null) subscriptionAccess.requireWorkspace(userId,task.getGroup());
         if (userId == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "보고서를 확인할 권한이 없습니다.");
         if (task.getGroup() != null) {
             if (groupMemberRepository.existsByGroupAndUser(task.getGroup(), getUser(userId))) return;
@@ -263,6 +271,10 @@ public class TaskService {
             throw new IllegalArgumentException("선택한 그룹의 구성원만 방문지를 등록할 수 있습니다.");
         }
         task.setGroup(targetGroup);
+        if(subscriptionAccess!=null) {
+            subscriptionAccess.requireWorkspace(createdByUserId,targetGroup);
+            subscriptionAccess.consume(createdByUserId,false);
+        }
 
         task.setDetailAddress(firstNonBlank(
                 str(body.get("detailAddress")),

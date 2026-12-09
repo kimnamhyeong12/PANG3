@@ -1,9 +1,10 @@
 {
   "expo": {
     "name": "핀워크",
-    "slug": "fieldwork-helper",
+    "slug": "pinwork",
     "scheme": "pang3",
     "version": "1.0.0",
+    "icon": "./assets/pinwork/icon.png",
     "orientation": "portrait",
     "platforms": [
       "android",
@@ -11,6 +12,11 @@
       "web"
     ],
     "android": {
+      "versionCode": 4,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/pinwork/adaptive-foreground.png",
+        "backgroundColor": "#2F6FED"
+      },
       "googleServicesFile": "./google-services.json",
       "permissions": [
         "ACCESS_FINE_LOCATION",
@@ -20,7 +26,7 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_MEDIA_LOCATION"
       ],
-      "package": "com.pang3.fieldworkhelper",
+      "package": "kr.co.pinwork.app",
       "intentFilters": [
         {
           "action": "VIEW",
@@ -47,12 +53,20 @@
         "NSSpeechRecognitionUsageDescription": "현장 메모를 텍스트로 변환하기 위해 음성 인식 권한이 필요합니다.",
         "ITSAppUsesNonExemptEncryption": false
       },
-      "bundleIdentifier": "com.pang3.fieldworkhelper",
+      "bundleIdentifier": "kr.co.pinwork.app",
       "associatedDomains": [
         "applinks:pinwork.co.kr"
       ]
     },
     "plugins": [
+      [
+        "expo-iap",
+        {
+          "android": {
+            "store": "play"
+          }
+        }
+      ],
       "expo-notifications",
       [
         "expo-speech-recognition",
@@ -92,13 +106,14 @@
           ]
         }
       ],
-      "./plugins/withReleaseSigning"
+      "./plugins/withReleaseSigning",
+      "./plugins/withFirebasePackage"
     ],
     "extra": {
       "eas": {
-        "projectId": "f6957131-791d-48a6-8e1d-9f7d5030c52a"
+        "projectId": "58f9ced4-a841-40b0-862d-fe517f1d4c17"
       }
     },
-    "owner": "pang3"
+    "owner": "pinwork-team"
   }
 }

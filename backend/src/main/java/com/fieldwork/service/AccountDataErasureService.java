@@ -37,6 +37,9 @@ public class AccountDataErasureService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void eraseAuthoredWork(Long userId) {
         Map<String,Object> p = new HashMap<>(); p.put("user", userId);
+        sql.update("delete from play_receipts where user_id=:user",p);
+        sql.update("delete from trial_usage where user_id=:user",p);
+        sql.update("delete from subscription_access_grants where user_id=:user",p);
         List<Long> tasks = ids("select task_id from task where created_by_user_id=:user", p);
         p.put("tasks", nonempty(tasks));
         List<Long> progress = ids("select progress_id from task_progress where performed_by_user_id=:user or task_id in (:tasks)", p);

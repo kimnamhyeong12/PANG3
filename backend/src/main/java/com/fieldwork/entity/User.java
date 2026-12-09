@@ -6,6 +6,10 @@ import jakarta.persistence.*;
 @org.hibernate.annotations.DynamicUpdate
 @Table(name = "users")
 public class User {
+    @Column(name="registered_at", nullable=false, columnDefinition="timestamp with time zone default current_timestamp")
+    private java.time.Instant registeredAt = java.time.Instant.now();
+    public java.time.Instant getRegisteredAt() { return registeredAt; }
+    @PrePersist private void registered() { if(registeredAt==null) registeredAt=java.time.Instant.now(); }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

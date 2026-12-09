@@ -17,6 +17,7 @@ async function request(method, path, { params, body, signal, timeoutMs } = {}) {
       body:body!==undefined?JSON.stringify(body):undefined});
     const text=await res.text();let data=null;
     if(text){try{data=JSON.parse(text);}catch{/* Gateways may return HTML. */}}
+    if(res.status===402)window.dispatchEvent(new Event('pinwork:subscription-required'));
     if(!res.ok)throw toApiError(res.status,data,`요청 실패 (${res.status})`);
     finishMutation(mutation,data);
     if(['POST','PATCH','PUT','DELETE'].includes(method))liveSync.noteMutation(method,path,data);

@@ -1,0 +1,17 @@
+# Explicit opt-in for the server-side Play purchase verifier.
+# The host file must live outside the Git checkout and be readable by UID 10001.
+# Use with docker-compose.yml only after deploying the billing-enabled API image.
+services:
+  backend:
+    volumes:
+      - type: bind
+        source: ${PLAY_BILLING_HOST_CREDENTIALS_FILE:?Provide an absolute private server credential file path}
+        target: /run/secrets/play-billing.json
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      PLAY_BILLING_ENABLED: "true"
+      PLAY_BILLING_CREDENTIALS_FILE: /run/secrets/play-billing.json
+      SUBSCRIPTION_ACCESS_ENFORCED: ${SUBSCRIPTION_ACCESS_ENFORCED:-false}
+      SUBSCRIPTION_ACCESS_TEST_USERS: ${SUBSCRIPTION_ACCESS_TEST_USERS:-}

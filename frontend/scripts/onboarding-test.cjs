@@ -26,7 +26,7 @@ function hooks(file, extra, props) {
   };
   const module = load(file,{react,'react-native':{
     ...Object.fromEntries(['ActivityIndicator','Modal','ScrollView','StatusBar','Text','TouchableOpacity','View'].map(name=>[name,name])),
-    StyleSheet:nativeStyleSheet,AccessibilityInfo:{isReduceMotionEnabled:async()=>true},
+    StyleSheet:nativeStyleSheet,AccessibilityInfo:{isReduceMotionEnabled:async()=>true},AppState:{addEventListener:()=>({remove(){}})},
   },'../constants/design':{colors:{}},...extra});
   const render=()=>{cursor=0;tree=module.default(props);const pending=effects;effects=[];pending.forEach(effect=>effect());};
   const nodes=node=>!node||typeof node!=='object'?[]:[node,...(node.props?.children||[]).flat(Infinity).flatMap(child=>nodes(child))];
@@ -59,37 +59,54 @@ async function settle(){for(let i=0;i<12;i++)await Promise.resolve();}
   assert.equal(await storageModule.hasSeenWelcome({getItem:async key=>key==='pinwork:onboarding:v1'?'seen':null}),true);
   assert.equal(await storageModule.hasSeenWelcome({getAllKeys:async()=>['pinwork:onboarding:v2:user:99'],getItem:async key=>key==='pinwork:onboarding:v2:user:99'?'seen':null}),true,'old account-based completion migrates without replay');
   const offerModule=load('utils/subscriptionOffer.js',{});
+  let accessResult={enforced:false,canUseBusiness:true,groupAccess:true}, accessUnavailable=false;
   const offerProps={userId:null,children:open=>({type:'App',props:{open}})};
   const offers=hooks('components/SubscriptionIntroHost.js',{'@react-native-async-storage/async-storage':storage,
+    '../utils/auth':{apiFetch:async()=>({ok:!accessUnavailable,json:async()=>accessResult})},
+    '../utils/subscriptionAccess':{subscribeSubscriptionRequired:()=>()=>{}},
     '../screens/SubscriptionScreen':{default:'Subscription',__esModule:true},'../utils/subscriptionOffer':offerModule},offerProps);
   await settle();offers.render();assert.ok(offers.one('App'));assert.equal(offers.one('Subscription'),undefined);
   offerProps.userId=101;offers.render();assert.equal(offers.one('App'),undefined,'no map or feature guide may flash while checking the notice');
   await settle();offers.render();assert.ok(offers.one('Subscription'));assert.equal(offers.one('App'),undefined);
   offers.one('Subscription').props.onClose();offers.render();await settle();assert.ok(offers.one('App'));
   assert.equal(saved.get(offerModule.subscriptionNoticeKey(101)),'seen');
-  assert.equal(offerModule.subscriptionOffer.billingReady,false);
+  assert.equal(offerModule.subscriptionOffer.productId,'pinwork_premium');
   assert(writes.every(([key])=>key===storageModule.welcomeSeenKey||key===offerModule.subscriptionNoticeKey(101)),'dismissing an offer must not create trial or entitlement data');
   offers.one('App').props.open();offers.render();assert.ok(offers.one('Subscription'));
   offers.one('Subscription').props.onClose();offers.render();
   offerProps.userId=102;offers.render();await settle();offers.render();assert.ok(offers.one('Subscription'),'another account gets its own subscription notice');
   offerProps.userId=null;offers.render();assert.ok(offers.one('App'));assert.equal(offers.one('Subscription'),undefined);
   offerProps.userId=103;offers.render();offerProps.userId=101;offers.render();await settle();offers.render();assert.equal(offers.one('Subscription'),undefined,'stale account checks cannot open another account notice');
+  let settingsOpened=0; offerProps.onOpenSettings=()=>settingsOpened++;
+  accessResult={enforced:true,state:'EXPIRED',canUseBusiness:false,groupAccess:false};
+  offerProps.userId=104;offers.render();await settle();offers.render();
+  assert.ok(offers.one('Subscription')); assert.equal(offers.one('App'),undefined,'expired trial cannot display business data');
+  offers.one('Subscription').props.onClose();offers.render();
+  assert.equal(settingsOpened,1);assert.equal(offers.one('App'),undefined,'closing a paywall never unlocks an expired trial');
+  offerProps.accountControls=true;offers.render();assert.ok(offers.one('App'),'account deletion and support remain accessible');
+  offerProps.accountControls=false;offers.render();
+  accessResult={enforced:true,state:'SUBSCRIBED',canUseBusiness:true,groupAccess:true};
+  offers.one('Subscription').props.onVerified();await settle();offers.render();assert.ok(offers.one('App'),'verified purchase refreshes the server entitlement');
+  accessUnavailable=true;offerProps.userId=105;offers.render();await settle();offers.render();
+  assert.equal(offers.one('App'),undefined,'a failed status request cannot silently grant access');
+  offerProps.accountControls=true;offers.render();assert.ok(offers.one('App'),'support remains reachable during a status outage');
   offers.cleanup();
-  let closes=0,back;
+  let closes=0,back,restores=0;
   const screen=hooks('screens/SubscriptionScreen.js',{
     'react-native-safe-area-context':{SafeAreaProvider:'SafeAreaProvider',SafeAreaView:'SafeAreaView'},
     '@expo/vector-icons':{Ionicons:'Icon'},'../utils/subscriptionOffer':offerModule,
+    '../services/playBilling':{createPlayBilling:({onState,onNotice})=>({start:async()=>onState({loading:false,ready:false,message:'상품 준비 중'}),buy:async()=>{},restore:async()=>{restores++;onNotice({title:'구매 복원',text:'구독 내역을 확인했어요'});},dispose(){}})},
     '../utils/screenBack':{useScreenBackHandler:handler=>{back=handler;}},
   },{onClose:()=>closes++});
   const allText=()=>screen.nodes().filter(node=>node.type==='Text').flatMap(node=>node.props.children).filter(value=>typeof value==='string'||typeof value==='number').join(' ');
-  assert.match(allText(),/2,900원/);assert.match(allText(),/매월 자동 갱신/);assert.match(allText(),/Google Play에서 언제든 해지/);
+  screen.render();
+  assert.match(allText(),/2,900/);assert.match(allText(),/매월 자동 갱신/);assert.match(allText(),/Google Play에서 언제든 해지/);
   const buttonWithText=text=>screen.nodes().find(node=>node.type==='TouchableOpacity'&&node.props.children.some(child=>child?.props?.children?.includes(text)));
   assert.equal(buttonWithText('지금은 둘러보기'),undefined);
   assert.equal(screen.one('Modal').props.visible,false);
-  buttonWithText('일 무료체험 시작하기').props.onPress();
-  screen.render();assert.equal(screen.one('Modal').props.visible,true);assert.match(allText(),/무료체험이나 결제가 시작되지 않아요/);assert.equal(closes,0);
-  back();screen.render();assert.equal(screen.one('Modal').props.visible,false);
-  buttonWithText('구매 복원').props.onPress();screen.render();assert.match(allText(),/현재는 구매 내역을 조회하거나 구독을 복원하지 않아요/);
+  assert.equal(buttonWithText('구독 준비 중').props.disabled,true);
+  assert.equal(buttonWithText('7일 무료체험 시작하기'),undefined,'ineligible/unavailable offers must not advertise a trial');
+  buttonWithText('구매 복원').props.onPress();screen.render();assert.equal(restores,1);assert.match(allText(),/구독 내역을 확인했어요/);
   screen.one('Modal').props.onRequestClose();screen.render();assert.equal(screen.one('Modal').props.visible,false);
   buttonWithText('구독 안내').props.onPress();
   screen.render();assert.equal(screen.one('Modal').props.visible,true);

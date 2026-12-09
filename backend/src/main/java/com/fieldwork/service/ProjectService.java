@@ -40,6 +40,7 @@ import java.util.TreeSet;
 /** 프로젝트 CRUD, 업무 연결, 완료 항목 조회. 권한: 그룹 구성원 = 생성/수정/조회. */
 @Service
 public class ProjectService {
+    @org.springframework.beans.factory.annotation.Autowired private SubscriptionAccessService subscriptionAccess;
     public static final String UNASSIGNED = "(미지정)";
     private static final Set<String> COMPLETE = Set.of("complete", "completed", "done");
     private static final Set<String> PROJECT_STATUSES = Set.of("ACTIVE", "ARCHIVED");
@@ -73,6 +74,7 @@ public class ProjectService {
     // ---------- permissions ----------
 
     public void requireMember(WorkGroup group, Long userId) {
+        if(subscriptionAccess!=null) subscriptionAccess.requireWorkspace(userId,group);
         if (isLeader(group, userId)) return;
         User user = userId == null ? null : users.findById(userId).orElse(null);
         if (user == null || !members.existsByGroupAndUser(group, user)) {
@@ -81,6 +83,7 @@ public class ProjectService {
     }
 
     public void requireLeader(WorkGroup group, Long userId) {
+        if(subscriptionAccess!=null) subscriptionAccess.requireWorkspace(userId,group);
         if (!isLeader(group, userId)) {
             requireMember(group, userId);
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "그룹 리더만 할 수 있습니다.");

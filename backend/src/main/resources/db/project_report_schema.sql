@@ -81,3 +81,26 @@ CREATE TABLE IF NOT EXISTS account_erasure_files (
 );
 ALTER TABLE task ADD COLUMN IF NOT EXISTS project_place_id bigint;
 CREATE INDEX IF NOT EXISTS idx_task_project_place ON task(project_place_id);
+
+-- Run as schema owner before deploying billing code (runtime role has no DDL privilege).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS registered_at timestamptz NOT NULL DEFAULT now();
+CREATE TABLE IF NOT EXISTS trial_usage (
+ user_id bigint PRIMARY KEY REFERENCES users(user_id),
+ visits_used integer NOT NULL DEFAULT 0 CHECK(visits_used BETWEEN 0 AND 7),
+ reports_used integer NOT NULL DEFAULT 0 CHECK(reports_used BETWEEN 0 AND 7)
+);
+CREATE TABLE IF NOT EXISTS play_receipts (
+ token_hash varchar(64) PRIMARY KEY,
+ user_id bigint NOT NULL REFERENCES users(user_id),
+ purchase_token varchar(4096) NOT NULL,
+ verified_at timestamptz NOT NULL,
+ expires_at timestamptz NOT NULL,
+ active boolean NOT NULL,
+ state varchar(255) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_play_receipts_user ON play_receipts(user_id);
+CREATE TABLE IF NOT EXISTS subscription_access_grants (
+ user_id bigint PRIMARY KEY REFERENCES users(user_id),
+ expires_at timestamptz NOT NULL,
+ reason varchar(255) NOT NULL
+);

@@ -10,10 +10,18 @@ import org.springframework.http.*;
 
 @RestController @RequestMapping("/api/sync")
 public class SyncController {
+    @org.springframework.beans.factory.annotation.Autowired private SubscriptionAccessService access;
     private final ChangeHub hub; private final TaskService tasks; private final UserRepository users; private final AuthSessionService sessions;
     public SyncController(ChangeHub hub, TaskService tasks, UserRepository users, AuthSessionService sessions) { this.hub = hub; this.tasks = tasks; this.users = users; this.sessions = sessions; }
     @GetMapping(value="/events", produces="text/event-stream") public ResponseEntity<SseEmitter> events(@RequestHeader("Authorization") String authorization) {
         long deadline = sessions.streamExpiresAt(authorization.substring(7)).toEpochMilli();
+        if(access!=null && access.enforced()) {
+            var state=access.status(CurrentUser.id());
+            if(state.enforced()) {
+                deadline=Math.min(deadline,System.currentTimeMillis()+60_000);
+                if("TRIAL".equals(state.state())) deadline=Math.min(deadline,java.time.Instant.parse(state.trialEndsAt()).toEpochMilli());
+            }
+        }
         return ResponseEntity.ok().header("Cache-Control", "no-cache, no-store").header("X-Accel-Buffering", "no").body(hub.connect(CurrentUser.id(), deadline));
     }
     @GetMapping("/tasks") public Map<String,Object> delta(@RequestParam Long groupId, @RequestParam List<Long> ids) {

@@ -20,6 +20,9 @@ class AccountDataErasureServiceTest {
         var ds=new JdbcDataSource(); ds.setURL("jdbc:h2:mem:erasure"+UUID.randomUUID()+";MODE=PostgreSQL;DB_CLOSE_DELAY=-1");
         db=new JdbcTemplate(ds); var manager=new DataSourceTransactionManager(ds); tx=new TransactionTemplate(manager);
         for(String ddl:List.of(
+            "create table play_receipts(user_id bigint)",
+            "create table trial_usage(user_id bigint)",
+            "create table subscription_access_grants(user_id bigint)",
             "create table task(task_id bigint primary key,created_by_user_id bigint,current_assignee_user_id bigint,project_place_id bigint)",
             "create table task_progress(progress_id bigint primary key,task_id bigint references task(task_id),performed_by_user_id bigint,report_file_path varchar,location_map_image varchar,field_photos varchar)",
             "create table compiled_reports(report_id bigint primary key,created_by_user_id bigint,finalized_by_user_id bigint,snapshot_json jsonb,updated_at timestamp)",

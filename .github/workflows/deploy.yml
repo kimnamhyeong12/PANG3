@@ -74,6 +74,7 @@ jobs:
           curl --fail --silent http://127.0.0.1:15176/login >/dev/null || { cat /tmp/pinwork-parity-preview.log; exit 1; }
           export PLAYWRIGHT_MODULE="$GITHUB_WORKSPACE/tmp/design-browser-tests/node_modules/playwright-core"
           node web/scripts/app-web-parity-browser-test.cjs
+          node web/scripts/subscription-access-browser-test.cjs
           MAP_QA_URL=http://127.0.0.1:15176/groups node web/scripts/group-management-browser-test.cjs
 
   build-and-push:
@@ -114,7 +115,7 @@ jobs:
           context: .
           file: ./backend/Dockerfile
           push: true
-          platforms: linux/amd64 
+          platforms: linux/amd64
           tags: |
             ${{ secrets.DOCKER_USERNAME }}/sahagu-api:latest
             ${{ secrets.DOCKER_USERNAME }}/sahagu-api:${{ steps.changes.outputs.image_tag }}
@@ -140,12 +141,12 @@ jobs:
             --output text)
           echo "ip=$PUBLIC_IP" >> $GITHUB_OUTPUT
 
-      
+
       - name: Get GitHub Actions IP
         id: ip
         run: echo "ipv4=$(curl -s https://checkip.amazonaws.com)" >> $GITHUB_OUTPUT
 
-      
+
       - name: Add GitHub IP to Security Group
         run: |
           aws ec2 authorize-security-group-ingress \
@@ -249,9 +250,9 @@ jobs:
             python3 tools/publish_report_runtime.py --base-url https://pinwork.co.kr
             if [ "$DEPLOY_API" = "true" ]; then sudo docker image prune -f; fi
 
-      
+
       - name: Remove GitHub IP from Security Group
-        if: always() 
+        if: always()
         run: |
           aws ec2 revoke-security-group-ingress \
             --group-id ${{ secrets.AWS_SG_ID }} \

@@ -21,6 +21,7 @@ const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
    const req = route.request(), p = new URL(req.url()).pathname;
    if (!p.startsWith('/api/')) return route.continue();
    const json = (data, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
+   if(p==='/api/billing/play/status')return json({enforced:false,canUseBusiness:true,groupAccess:true});
    if (p === '/api/auth/refresh') return json({ userId: 1, name: '내 이름', loginId: 'test', role: 'USER', accessToken: 'fixture', expiresAt: '2099-01-01T00:00:00Z' });
    if (p === '/api/groups/user/1') return json(left ? [personal] : [{ ...group, memberCount: members.length }, personal]);
    if (p === '/api/groups/7') return json({ ...group, members });

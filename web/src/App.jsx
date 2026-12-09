@@ -28,6 +28,7 @@ import SupportAdminPage from './pages/SupportAdminPage.jsx';
 import FacilityReviewPage from './pages/FacilityReviewPage.jsx';
 import GroupJoinPage from './pages/GroupJoinPage.jsx';
 import PrivacyPage from './pages/PrivacyPage.jsx';
+import SubscriptionAccess from './components/SubscriptionAccess.jsx';
 
 function RequireAuth() {
   const { user, loading, error, restore } = useAuth();
@@ -62,6 +63,7 @@ export default function App() {
       <Route path="/reset-password" element={<AccountRecoveryPage mode="reset" />} />
       <Route path="/verify-email" element={<AccountRecoveryPage mode="verify" />} />
       <Route element={<RequireAuth />}>
+        <Route path="/subscription" element={<SubscriptionAccess pageOnly />} />
         <Route path="/support" element={<SupportPage />} />
         <Route element={<AppLayout />}><Route path="/settings" element={<SettingsPage />} /></Route>
         <Route path="/complete-profile" element={<SocialSignupPage />} />
@@ -71,6 +73,7 @@ export default function App() {
           <Route path="/admin/facilities" element={<FacilityReviewPage />} />
         </Route>
         <Route path="/groups/select" element={<GroupSelectPage />} />
+        <Route element={<SubscriptionAccess />}>
         <Route element={<RequireGroup />}>
           <Route element={<AppLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
@@ -86,6 +89,7 @@ export default function App() {
             <Route path="/projects/:projectId/reports/:reportId" element={<ReportEditorPage />} />
             <Route path="/reports/:progressId/edit" element={<ProjectsProgressEditPage />} />
           </Route>
+        </Route>
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

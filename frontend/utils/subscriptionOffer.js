@@ -1,7 +1,7 @@
-// Display configuration only. No local flag may activate a trial or grant paid access.
-// Replace the display price with localized Play ProductDetails when billing is connected.
+// Fallback copy only. Purchase eligibility and price come from Play; access requires server verification.
 export const subscriptionOffer = Object.freeze({
-  trialDays: 7, monthlyPrice: 2900, currency: 'KRW', displayPrice: '2,900원', billingReady: false,
+  productId: 'pinwork_premium', basePlanId: 'monthly', trialOfferId: 'trial-7d',
+  trialDays: 7, monthlyPrice: 2900, currency: 'KRW', displayPrice: '2,900원',
 });
 
 export const subscriptionNoticeKey = userId => `pinwork:subscription-notice:v1:user:${userId}`;

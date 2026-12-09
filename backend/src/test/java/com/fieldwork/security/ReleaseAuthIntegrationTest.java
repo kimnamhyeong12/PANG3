@@ -41,6 +41,7 @@ class ReleaseAuthIntegrationTest {
         GroupInviteLinkService.class, GroupInviteLinkController.class,
         SocialLoginController.class, SocialLoginService.class, SocialAccountService.class, SocialVerificationService.class,
         PhotoLocationController.class, PhotoLocationService.class,
+        SubscriptionAccessService.class, PlayBillingService.class, PlayBillingController.class, SubscriptionAccessConfig.class,
         FileStorageService.class, FieldworkProperties.class, UploadSecurityConfig.class})
     static class TestConfig {
         @Bean PushNotificationService push() { return mock(PushNotificationService.class); }

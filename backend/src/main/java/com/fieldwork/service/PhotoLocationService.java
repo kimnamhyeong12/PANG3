@@ -93,6 +93,7 @@ public class PhotoLocationService {
                         "lat", lat, "lng", lng, "photoUrl", "/api/files/" + taskId + "/" + Path.of(path).getFileName());
             }
         }
+        tasks.consumeTrialReport(userId);
         String savedPath = files.saveMultipart(taskId, "photo0", photo);
         if (savedPath == null) throw new IllegalArgumentException("사진 파일을 저장할 수 없습니다.");
         Path storedFile = Path.of(savedPath);

@@ -1,15 +1,35 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import SubscriptionScreen from '../screens/SubscriptionScreen';
 import { hasSeenSubscriptionNotice, markSubscriptionNoticeSeen } from '../utils/subscriptionOffer';
 import { colors } from '../constants/design';
+import { apiFetch } from '../utils/auth';
+import { subscribeSubscriptionRequired } from '../utils/subscriptionAccess';
 
-// A pre-launch offer preview, not an entitlement gate. Billing is not configured yet.
-export default function SubscriptionIntroHost({ userId, children }) {
+// Dismissal records only that the introduction was seen; it never grants paid access.
+export default function SubscriptionIntroHost({ userId, children, accountControls = false, onOpenSettings }) {
   const account = userId == null ? null : String(userId);
   const [checked, setChecked] = useState({ account:null, seen:true });
   const [replay, setReplay] = useState(false);
+  const [access, setAccess] = useState(null);
+  const [accessError, setAccessError] = useState(false);
+  const refresh = useCallback(async () => {
+    if(account==null) return;
+    try {
+      const response=await apiFetch(`${process.env.EXPO_PUBLIC_API_BASE_URL || ''}/api/billing/play/status`);
+      if(!response.ok) throw Error('access-unavailable');
+      const result=await response.json();
+      if(typeof result?.enforced!=='boolean' || typeof result?.canUseBusiness!=='boolean' || typeof result?.groupAccess!=='boolean') throw Error('invalid-access-status');
+      setAccess({account,...result}); setAccessError(false);
+    } catch { setAccessError(true); }
+  },[account]);
+  useEffect(() => {
+    setAccess(null); setAccessError(false); void refresh();
+    const unsubscribe=subscribeSubscriptionRequired(() => { setReplay(true); void refresh(); });
+    const listener=AppState.addEventListener('change',state => { if(state==='active') void refresh(); });
+    return () => { unsubscribe(); listener.remove(); };
+  },[refresh]);
   const ready = checked.account === account;
   useEffect(() => {
     let active = true; setReplay(false);
@@ -22,8 +42,14 @@ export default function SubscriptionIntroHost({ userId, children }) {
     setChecked({ account, seen:true }); setReplay(false);
   }, [account]);
   const open = useCallback(() => setReplay(true), []);
-  if (account !== null && !ready) return <View style={styles.loading}><ActivityIndicator color={colors.primary} accessibilityLabel="앱을 준비하고 있어요" /></View>;
-  if (account !== null && (!checked.seen || replay)) return <SubscriptionScreen onClose={close} />;
+  if (account !== null && !accountControls && (accessError || !ready || access?.account!==account)) return <View style={styles.loading}>
+    {accessError ? <><Text>이용 상태를 확인하지 못했어요.</Text><TouchableOpacity onPress={refresh}><Text>다시 확인</Text></TouchableOpacity><TouchableOpacity onPress={onOpenSettings}><Text>계정·고객센터</Text></TouchableOpacity></>
+      : <ActivityIndicator color={colors.primary} accessibilityLabel="앱을 준비하고 있어요" />}
+  </View>;
+  const locked=access?.enforced && !access.canUseBusiness;
+  if (account !== null && (replay || (!accountControls && (!checked.seen || locked)))) return <SubscriptionScreen key={account}
+    access={access} onVerified={() => { close(); void refresh(); }}
+    onClose={locked ? () => { setReplay(false); onOpenSettings?.(); } : close} />;
   return children(open);
 }
 const styles = StyleSheet.create({ loading:{ flex:1, backgroundColor:colors.background, justifyContent:'center', alignItems:'center' } });

@@ -13,6 +13,7 @@ import org.springframework.transaction.support.*;
 
 @Service
 public class ChangeHub {
+    @org.springframework.beans.factory.annotation.Autowired private com.fieldwork.service.SubscriptionAccessService access;
     private final JdbcTemplate jdbc;
     private final DataSource source;
     private final ObjectMapper json;
@@ -47,6 +48,7 @@ public class ChangeHub {
     @PreDestroy void stop() { stopped = true; listening = false; clients.forEach(c -> c.stream.complete()); clients.clear(); timers.shutdownNow(); listener.shutdownNow(); }
     private void audience(Client c) {
         c.groups = new HashSet<>(jdbc.queryForList("select group_id from group_members where user_id=?", Long.class, c.user));
+        if(access!=null && !access.cachedGroupAccess(c.user)) c.groups.retainAll(jdbc.queryForList("select group_id from work_groups where is_personal=true",Long.class));
         List<String> roles = jdbc.queryForList("select role from users where user_id=?", String.class, c.user);
         c.role = roles.isEmpty() ? "DELETED" : Objects.toString(roles.get(0), "");
     }

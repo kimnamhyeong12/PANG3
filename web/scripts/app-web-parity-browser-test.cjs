@@ -17,6 +17,7 @@ const auth=pending=>({userId:1,loginId:'fixture',name:'테스트',role:'USER',so
    if(!p.startsWith('/api/'))return route.continue();
    state.calls.push(p);
    const send=(body,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
+   if(p==='/api/billing/play/status')return send({enforced:false,canUseBusiness:true,groupAccess:true});
    if(p==='/api/auth/refresh')return state.signed?send(auth(state.pending)):send({},401);
    if(p==='/api/auth/login'){state.signed=true;return send(auth(false));}
    if(p==='/api/auth/logout'){state.signed=false;return send({});}

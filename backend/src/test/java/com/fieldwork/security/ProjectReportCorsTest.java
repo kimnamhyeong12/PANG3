@@ -24,6 +24,8 @@ class ProjectReportCorsTest {
     private static final String ORIGIN = "https://web.example.test";
     private static final String URL = "/api/compiled-reports/51/items";
     @Autowired MockMvc mvc;
+    @MockitoBean SubscriptionAccessService subscriptionAccess;
+    @MockitoBean com.fieldwork.repository.WorkGroupRepository groups;
     @MockitoBean AuthSessionService sessions;
     @MockitoBean CompiledReportService reports;
     @MockitoBean ReportHtmlRenderer renderer;

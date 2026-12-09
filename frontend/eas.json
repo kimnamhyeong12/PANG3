@@ -14,9 +14,10 @@
         "simulator": true
       },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://3-37-233-96.sslip.io",
-        "EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY": "958f1842c5e274a17bd7798bb27d1501",
-        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY": "610fe71781d4ab9744fea7890958e848"
+        "EXPO_PUBLIC_API_BASE_URL": "https://pinwork.co.kr",
+        "EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY": "c8f257a9e1cb792226d1fa2454540a63",
+        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY": "601738893bb6dfdff23a5c26582a26e7",
+        "KAKAO_NATIVE_APP_KEY": "601738893bb6dfdff23a5c26582a26e7"
       }
     },
     "preview": {
@@ -25,9 +26,10 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://3-37-233-96.sslip.io",
-        "EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY": "958f1842c5e274a17bd7798bb27d1501",
-        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY": "610fe71781d4ab9744fea7890958e848"
+        "EXPO_PUBLIC_API_BASE_URL": "https://pinwork.co.kr",
+        "EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY": "c8f257a9e1cb792226d1fa2454540a63",
+        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY": "601738893bb6dfdff23a5c26582a26e7",
+        "KAKAO_NATIVE_APP_KEY": "601738893bb6dfdff23a5c26582a26e7"
       }
     },
     "production": {
@@ -36,9 +38,10 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://3-37-233-96.sslip.io",
-        "EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY": "958f1842c5e274a17bd7798bb27d1501",
-        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY": "610fe71781d4ab9744fea7890958e848"
+        "EXPO_PUBLIC_API_BASE_URL": "https://pinwork.co.kr",
+        "EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY": "c8f257a9e1cb792226d1fa2454540a63",
+        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY": "601738893bb6dfdff23a5c26582a26e7",
+        "KAKAO_NATIVE_APP_KEY": "601738893bb6dfdff23a5c26582a26e7"
       }
     }
   },

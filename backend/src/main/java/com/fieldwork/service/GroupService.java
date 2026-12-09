@@ -26,6 +26,7 @@ import java.time.ZoneOffset;
 
 @Service
 public class GroupService {
+    @org.springframework.beans.factory.annotation.Autowired private SubscriptionAccessService subscriptionAccess;
 
     private static final String ROLE_LEADER = "LEADER";
     private static final String ROLE_MEMBER = "MEMBER";
@@ -72,6 +73,7 @@ public class GroupService {
             String regionSido,
             String regionSigungu,
             String regionAdmCode) {
+        if(subscriptionAccess!=null) subscriptionAccess.requireGroup(leaderUserId);
         if (groupName == null || groupName.trim().isEmpty()) {
             throw new RuntimeException("그룹 이름을 입력해 주세요.");
         }
@@ -201,6 +203,7 @@ public class GroupService {
 
     @Transactional
     public List<Map<String, Object>> getUserGroups(Long userId) {
+        boolean teamAccess=subscriptionAccess==null || subscriptionAccess.status(userId).groupAccess();
         User user = getUser(userId);
         ensurePersonalGroup(user);
 
@@ -214,6 +217,7 @@ public class GroupService {
 
         return memberships
                 .stream()
+                .filter(member -> teamAccess || member.getGroup().isPersonal())
                 .sorted((left, right) -> Boolean.compare(
                         right.getGroup().isPersonal(),
                         left.getGroup().isPersonal()))
@@ -513,6 +517,7 @@ public class GroupService {
     }
 
     private GroupMember requireMember(WorkGroup group, Long userId) {
+        if(subscriptionAccess!=null) subscriptionAccess.requireWorkspace(userId,group);
         User user = getUser(userId);
         return groupMemberRepository.findByGroupAndUser(group, user)
                 .orElseThrow(() -> new RuntimeException("그룹 구성원만 접근할 수 있습니다."));

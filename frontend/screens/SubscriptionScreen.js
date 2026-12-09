@@ -1,36 +1,43 @@
-import React, { useState } from 'react';
-import { Modal, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Linking, Modal, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/design';
 import { useScreenBackHandler } from '../utils/screenBack';
 import { subscriptionOffer } from '../utils/subscriptionOffer';
+import { createPlayBilling } from '../services/playBilling';
 
 const features = ['하루 방문지 최대 10곳 관리', '도보·차량 경로최적화와 길 안내', '작업 사진 기록과 보고서 생성'];
 
-export default function SubscriptionScreen({ onClose }) {
+export default function SubscriptionScreen({ onClose, access, onVerified }) {
   const [panel, setPanel] = useState(null);
+  const [billing, setBilling] = useState({ loading: true, ready: false, busy: false, selection: null });
+  const controller = useRef(null);
+  useEffect(() => {
+    const flow = createPlayBilling({
+      onState: state => setBilling(current => ({ ...current, ...state })),
+      onNotice: setPanel,
+      onVerified: result => { onVerified?.(result); setPanel({ title: '구독을 확인했어요', text: `Google Play 구독이 확인됐어요. 이용 기간은 ${new Date(result.expiresAt).toLocaleDateString('ko-KR')}까지예요.` }); },
+    });
+    controller.current = flow;
+    void flow.start();
+    return () => { controller.current = null; flow.dispose(); };
+  }, []);
   useScreenBackHandler(() => {
     if (panel) setPanel(null);
     else onClose();
     return true;
   }, true);
-  const price = `월 ${subscriptionOffer.displayPrice}`;
+  const displayPrice = billing.selection?.price || subscriptionOffer.displayPrice;
+  const trialDays = billing.selection ? billing.selection.trialDays : 0;
+  const price = `월 ${displayPrice}`;
   const details = {
-    trial: {
-      title: '구독 서비스 준비 중이에요',
-      text: `${subscriptionOffer.trialDays}일 무료체험 후 ${price}으로 이용하는 구독을 준비하고 있어요.\n\nGoogle Play 구독 상품이 아직 등록되지 않아 지금은 무료체험이나 결제가 시작되지 않아요.`,
-    },
     info: {
       title: '구독 안내',
-      text: `무료체험은 대상 계정에 제공돼요. ${subscriptionOffer.trialDays}일 무료체험 후 ${price}이며, 유료 전환에 동의하면 매월 자동 갱신돼요.\n\nGoogle Play에서 해지할 수 있어요. 실제 체험 대상 여부와 첫 결제 예정일은 구독 신청 화면에서 확인하게 돼요.\n\n현재는 구독 상품 출시 준비 중으로 신청과 결제가 진행되지 않아요.`,
-    },
-    restore: {
-      title: '구매 복원 준비 중이에요',
-      text: '구독 상품이 출시되면 Google Play의 구매 내역으로 기존 구독을 확인하게 돼요. 현재는 구매 내역을 조회하거나 구독을 복원하지 않아요.',
+      text: `가입 후 7일 동안 개인 방문지 총 7곳과 현장 보고서 총 7건을 결제 없이 만들 수 있어요. 하루 1개 제한은 없고, 그룹 기능은 구독자 전용이에요.\n\n체험 종료 후에는 기존 자료 조회·다운로드를 포함한 업무 기능에 구독이 필요해요. 체험만 이용하면 자동 결제되지 않아요.\n\n구독 신청 시 ${price}으로 매월 자동 갱신돼요. Google Play 신청 화면에서 금액과 결제일을 확인하고 언제든 해지할 수 있어요. 계정 탈퇴와 구독 해지는 별개예요.`,
     },
   };
-  const activePanel = panel ? details[panel] : null;
+  const activePanel = typeof panel === 'string' ? details[panel] : panel;
   return <SafeAreaProvider><SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
     <StatusBar barStyle="dark-content" />
     <View style={styles.header}>
@@ -39,18 +46,20 @@ export default function SubscriptionScreen({ onClose }) {
     </View>
     <ScrollView style={styles.scroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
       <View style={styles.intro}>
-        <Text style={styles.title}>{subscriptionOffer.trialDays}일 무료로{ '\n' }가볍게 시작하세요.</Text>
+        <Text style={styles.title}>{trialDays ? '7일 무료로\n가볍게 시작하세요.' : '핀워크로\n현장 업무를 관리하세요.'}</Text>
         <Text style={styles.subtitle}>방문지 관리부터 현장 보고서까지 한 번에.</Text>
+        {access?.enforced && <Text style={styles.subtitle}>{access.state==='EXPIRED' ? '7일 체험이 끝났어요. 구독 후 업무를 이어갈 수 있어요.' : access.state==='SUBSCRIBED' ? '구독 이용 중이에요.' : `체험 방문지 ${access.visitsRemaining}/7곳 · 보고서 ${access.reportsRemaining}/7건 남음\n체험 종료: ${new Date(access.trialEndsAt).toLocaleDateString('ko-KR')}`}</Text>}
+        {access?.state!=='SUBSCRIBED' && <Text style={styles.subtitle}>가입 후 7일 · 개인 방문지 7곳 · 보고서 7건 무료{ '\n' }그룹 기능 및 체험 종료 후 자료 조회·다운로드는 구독이 필요해요.</Text>}
       </View>
-      <View style={styles.plan} accessibilityLabel={`${subscriptionOffer.trialDays}일 무료체험 후 ${price}`}>
+      <View style={styles.plan} accessibilityLabel={`${trialDays ? '7일 무료체험 후 ' : ''}${price}`}>
         <View style={styles.planHeader}>
           <Text style={styles.planName}>핀워크 월 구독</Text>
-          <View style={styles.trialBadge}><Text style={styles.trialText}>첫 {subscriptionOffer.trialDays}일 무료</Text></View>
+          {!!trialDays && <View style={styles.trialBadge}><Text style={styles.trialText}>첫 7일 무료</Text></View>}
         </View>
-        <Text style={styles.after}>무료체험이 끝나면</Text>
+        <Text style={styles.after}>{trialDays ? '무료체험이 끝나면' : billing.selection ? '매월 자동 갱신' : '예정 구독 요금'}</Text>
         <View style={styles.priceRow}>
           <Text style={styles.month}>월</Text>
-          <Text style={styles.price}>{subscriptionOffer.displayPrice.replace(/원$/, '')}<Text style={styles.won}>원</Text></Text>
+          <Text style={styles.price}>{displayPrice.replace(/[₩원\s]/g, '')}<Text style={styles.won}>원</Text></Text>
         </View>
         <View style={styles.planDivider} />
         <Text style={styles.planCopy}>Google Play에서 언제든 해지할 수 있어요.</Text>
@@ -61,14 +70,17 @@ export default function SubscriptionScreen({ onClose }) {
       </View>)}</View>
     </ScrollView>
     <View style={styles.footer}>
-      <TouchableOpacity onPress={() => setPanel('trial')} accessibilityRole="button" style={styles.start}>
-        <Text style={styles.startText}>{subscriptionOffer.trialDays}일 무료체험 시작하기</Text>
+      <TouchableOpacity onPress={onClose} accessibilityRole="button" style={styles.linkButton}><Text style={styles.linkText}>{access?.enforced && !access.canUseBusiness ? '계정·고객센터로 이동' : '결제 없이 계속하기'}</Text></TouchableOpacity>
+      {!!billing.message && <Text accessibilityRole="text" style={styles.footerNote}>{billing.message}</Text>}
+      <TouchableOpacity disabled={!billing.ready || billing.busy || billing.loading} onPress={() => { void controller.current?.buy(); }} accessibilityRole="button" style={[styles.start, (!billing.ready || billing.busy || billing.loading) && { opacity: 0.5 }]}>
+        <Text style={styles.startText}>{billing.busy ? '확인 중…' : billing.loading ? '구독 정보 확인 중…' : !billing.ready ? '구독 준비 중' : trialDays ? '7일 무료체험 시작하기' : '월 구독 시작하기'}</Text>
         <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
       </TouchableOpacity>
-      <Text style={styles.footerNote}>{subscriptionOffer.trialDays}일 무료 후 {price} · 유료 전환 동의 후 매월 자동 갱신{ '\n' }무료체험 대상 여부와 첫 결제일은 신청 시 확인해요.</Text>
+      <Text style={styles.footerNote}>{trialDays ? '7일 무료 후 ' : ''}{price} · 취소하지 않으면 매월 자동 갱신{ '\n' }실제 결제 조건은 Google Play 신청 화면에서 확인해요.</Text>
       <View style={styles.links}>
         <TouchableOpacity onPress={() => setPanel('info')} accessibilityRole="button" style={styles.linkButton}><Text style={styles.linkText}>구독 안내</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => setPanel('restore')} accessibilityRole="button" style={styles.linkButton}><Text style={styles.linkText}>구매 복원</Text></TouchableOpacity>
+        <TouchableOpacity disabled={billing.busy || billing.loading} onPress={() => { void controller.current?.restore(); }} accessibilityRole="button" style={styles.linkButton}><Text style={styles.linkText}>구매 복원</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => { void Linking.openURL('https://play.google.com/store/account/subscriptions?sku=pinwork_premium&package=kr.co.pinwork.app').catch(() => setPanel({ title: '구독 관리', text: 'Play 스토어의 결제 및 정기 결제 메뉴에서 구독을 관리할 수 있어요.' })); }} accessibilityRole="button" style={styles.linkButton}><Text style={styles.linkText}>구독 관리</Text></TouchableOpacity>
       </View>
     </View>
     <Modal visible={!!activePanel} transparent animationType="fade" onRequestClose={() => setPanel(null)}>
