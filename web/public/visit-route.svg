@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 700">
+  <defs>
+    <pattern id="blocks" width="180" height="120" patternUnits="userSpaceOnUse" x="140" y="70">
+      <rect width="180" height="120" fill="#e9eef6"/>
+      <path d="M0 58H180M63 0V120M126 58V120M113 0V58" stroke="white" stroke-width="5"/>
+      <path fill="#dfe6f0" d="M13 14h36v12H26v19H13zM73 11h29v36H73zM126 12h40v12h-40zM131 33h34v12h-34zM14 73h37v31H14zM76 72h15v34H76zM98 72h16v34H98zM138 73h29v32h-29z"/>
+      <path d="M0 120V0H180" stroke="white" stroke-width="22" fill="none"/>
+    </pattern>
+    <pattern id="trees" width="37" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="10" r="5" fill="#a5d9c2"/><circle cx="26" cy="21" r="7" fill="#b1e2cd"/>
+    </pattern>
+    <path id="park" d="M330 85q0-6 6-6h154v99H336q-6 0-6-6z"/>
+    <path id="river" d="M-180 440C160 375 269 570 480 416S618 45 965 35"/>
+    <path id="roads" d="M-200 310H515V-200M515 310V750M-200 190H820M140-200V680M320-200V680M-200 70H700M515 250H875"/>
+    <path id="route" d="M67 310H218Q230 310 230 298V202Q230 190 242 190H503Q515 190 515 202V250"/>
+  </defs>
+  <g transform="translate(200 100) rotate(-14 320 250)">
+    <rect x="-400" y="-400" width="1500" height="1300" fill="url(#blocks)"/>
+    <path fill="#c2e9d6" d="M-30 78h161v103H-30zM329 319h111v70H329zM530-70h142V59H530z"/>
+    <use href="#park" fill="#c1ead4"/><use href="#park" fill="url(#trees)"/>
+    <path d="M330 150q45-75 93-28t65-26M408 110l-24 68" fill="none" stroke="#eefbf1" stroke-width="6"/>
+    <g fill="none">
+      <use href="#river" stroke="#c3e9d7" stroke-width="115"/>
+      <use href="#river" stroke="#fff" stroke-width="88"/>
+      <use href="#river" stroke="#add9ff" stroke-width="80"/>
+      <use href="#roads" stroke="#dbe3ed" stroke-width="20"/>
+      <use href="#roads" stroke="white" stroke-width="16"/>
+      <path d="M230 310V190" stroke="white" stroke-width="14"/>
+      <use href="#route" stroke="white" stroke-width="12"/>
+      <use href="#route" stroke="#2966f3" stroke-width="7"/>
+    </g>
+    <circle cx="67" cy="310" r="23" fill="#2869ff" opacity=".16"/>
+    <circle cx="67" cy="310" r="10" fill="#2764ef" stroke="#fff" stroke-width="4"/>
+    <path d="M219 256l11-12 11 12-11-4zM410 179l12 11-12 11 4-11z" fill="#184cc5"/>
+  </g>
+</svg>

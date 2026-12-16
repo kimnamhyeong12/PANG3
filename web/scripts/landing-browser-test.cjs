@@ -40,6 +40,21 @@ fs.mkdirSync(out, { recursive: true });
       await page.getByRole('heading', { name: /현장 업무를/ }).waitFor();
       assert.equal(new URL(page.url()).pathname, '/');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `overflow ${width}`);
+      const pins = page.locator('.pw-route-pin');
+      for (const index of [0, 2, 1]) {
+        await pins.nth(index).click();
+        assert.equal(await pins.nth(index).getAttribute('aria-pressed'), 'true');
+        assert.ok((await page.locator('.pw-route-summary').innerText()).includes(`${index + 1} / 3`));
+      }
+      await page.getByRole('button', { name: '화면 미리보기' }).click();
+      const preview = page.getByRole('dialog', { name: '핀워크 화면 미리보기' });
+      assert.equal(await preview.locator('.pw-product-app').isVisible(), width <= 760);
+      await preview.getByRole('button', { name: '모바일 앱' }).click();
+      assert.ok(await preview.locator('.pw-product-app img').isVisible());
+      await preview.getByRole('button', { name: '웹 대시보드' }).click();
+      assert.ok(await preview.locator('img[src="/samples/web-dashboard.png"]').isVisible());
+      await page.keyboard.press('Escape');
+      assert.equal(await preview.isVisible(), false);
       assert.equal(await page.locator('.pw-feature-card').count(), 4);
       assert.equal(await page.locator('.pw-feature-card p, .pw-feature-index, #workflow').count(), 0);
       const cards = await page.locator('.pw-feature-card').evaluateAll(elements => elements.map(el => ({ x: el.getBoundingClientRect().x, y: el.getBoundingClientRect().y })));
