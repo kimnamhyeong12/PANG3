@@ -32,6 +32,13 @@ def main():
         assert text.index('먼저 현장')<text.index('나중 현장'),'Location list must be globally completion-date ascending'
         grids=[node for doc in documents for node in doc.iter() if node.tag.endswith('}tbl') and node.get('rowCnt')=='4' and node.get('colCnt')=='3']
         assert len(grids)==2,len(grids)
+        for table in [node for doc in documents for node in doc.iter() if node.tag.endswith('}tbl')]:
+            outer=next(node for node in table if node.tag.endswith('}sz'))
+            rows=[node for node in table if node.tag.endswith('}tr')]
+            heights=[max(int(size.get('height','0')) for cell in row if cell.tag.endswith('}tc')
+                         for size in cell if size.tag.endswith('}cellSz')) for row in rows]
+            assert all(height>0 for height in heights),'Rows must remain visible in independent readers'
+            assert int(outer.get('height','0'))==sum(heights),'Outer table height must reserve all photo and text rows'
         for grid in grids:
             assert sum(node.get('colSpan')=='3' for node in grid.iter() if node.tag.endswith('cellSpan'))==2,'Map rows must span all three columns'
         dims={(node.get('dimwidth'),node.get('dimheight')) for doc in documents for node in doc.iter() if node.tag.endswith('imgDim')}

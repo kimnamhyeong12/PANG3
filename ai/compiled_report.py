@@ -54,6 +54,22 @@ def body_lines(doc, value: str, size: int = 10, color: str = BODY) -> None:
             doc.add_paragraph().add_run(line, size=size, color=color, font=FONT)
 
 
+def finalize_table_size(table) -> None:
+    """Keep outer table geometry consistent with its rows for HWPX readers."""
+    total = 0
+    for row in table.element:
+        if not row.tag.endswith('}tr'):
+            continue
+        sizes = [child for cell in row if cell.tag.endswith('}tc')
+                 for child in cell if child.tag.endswith('}cellSz')]
+        height = max([max(1800, int(size.get('height', '0'))) for size in sizes], default=1800)
+        for size in sizes:
+            size.set('height', str(height))
+        total += height
+    size = next(child for child in table.element if child.tag.endswith('}sz'))
+    size.set('height', str(total))
+
+
 def key_value_table(doc, rows: list[tuple[str, str]]) -> None:
     table = doc.add_table(rows=len(rows), cols=2, width=FULL_WIDTH)
     table.set_column_widths([9000, FULL_WIDTH - 9000])
@@ -61,6 +77,7 @@ def key_value_table(doc, rows: list[tuple[str, str]]) -> None:
         table.set_cell_shading(r, 0, "#F3F6FA")
         table.set_cell_text(r, 0, label)
         table.set_cell_text(r, 1, value)
+    finalize_table_size(table)
     doc.add_paragraph()
 
 
@@ -73,6 +90,7 @@ def grid_table(doc, header: list[str], rows: list[list[str]], widths: list[int])
     for r, row in enumerate(rows, start=1):
         for c, value in enumerate(row):
             table.set_cell_text(r, c, value)
+    finalize_table_size(table)
     doc.add_paragraph()
 
 
@@ -90,6 +108,7 @@ def overview_map(doc, path: str, work_dir: Path) -> None:
     table.element.set("pageBreak", "TABLE")
     table.rows[0].cells[0].set_size(height=25800)
     table.rows[0].cells[0].paragraphs[0].add_picture(ref, width=43200, height=25200)
+    finalize_table_size(table)
     doc.add_paragraph()
 
 
@@ -130,6 +149,7 @@ def work_photo_grid(doc, map_path: str | None, cells: list[dict]) -> None:
         else: table.set_cell_text(2,index,"사진 미등록")
         table.rows[3].cells[index].set_size(height=3200)
         table.set_cell_text(3,index,entry["label"])
+    finalize_table_size(table)
     doc.add_paragraph()
 
 
@@ -152,6 +172,7 @@ def photo_grid(doc, cells: list[dict]) -> None:
             table.set_cell_shading(1, c, "#F3F6FA")
             table.rows[1].cells[c].set_size(height=1200)
             table.set_cell_text(1, c, cell["label"])
+        finalize_table_size(table)
         doc.add_paragraph()
 
 
