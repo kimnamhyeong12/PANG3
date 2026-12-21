@@ -73,6 +73,7 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:15176/login >/dev/null || { cat /tmp/pinwork-parity-preview.log; exit 1; }
           export PLAYWRIGHT_MODULE="$GITHUB_WORKSPACE/tmp/design-browser-tests/node_modules/playwright-core"
+          REVIEW_QA_URL=http://127.0.0.1:15176 node web/scripts/workspace-entry-browser-test.cjs
           node web/scripts/app-web-parity-browser-test.cjs
           node web/scripts/subscription-access-browser-test.cjs
           MAP_QA_URL=http://127.0.0.1:15176/groups node web/scripts/group-management-browser-test.cjs

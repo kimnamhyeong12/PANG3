@@ -16,7 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 
-/** Server-owned access and lifetime trial counters. Disabled until real Play purchase/restore QA passes. */
+/** Server-owned access and lifetime trial counters. Shared by app and web. */
 @Service
 public class SubscriptionAccessService {
     public static final int TRIAL_LIMIT = 7;
@@ -38,7 +38,7 @@ public class SubscriptionAccessService {
         this.transactions=new TransactionTemplate(manager); this.clock=clock;
     }
     public boolean enforced() { return globalEnforced() || !environment.getProperty("SUBSCRIPTION_ACCESS_TEST_USERS","").isBlank(); }
-    private boolean globalEnforced() { return environment.getProperty("SUBSCRIPTION_ACCESS_ENFORCED",Boolean.class,false); }
+    private boolean globalEnforced() { return environment.getProperty("SUBSCRIPTION_ACCESS_ENFORCED",Boolean.class,true); }
     private boolean applies(Long userId) {
         return globalEnforced() || java.util.Arrays.stream(environment.getProperty("SUBSCRIPTION_ACCESS_TEST_USERS","").split(","))
                 .anyMatch(value -> value.trim().equals(userId.toString()));

@@ -105,6 +105,22 @@ class SubscriptionAccessIntegrationTest {
         assertFalse(access.status(id).groupAccess());
         verify(play,times(2)).verify(id,"fixture-receipt");
     }
+    @Test void appPurchaseUnlocksSeparateWebSessionAndRevocationLocksItAgain() throws Exception {
+        long id=user().getUserId();
+        sql.update("update users set registered_at=? where user_id=?",Timestamp.from(Instant.now().minus(Duration.ofDays(8))),id);
+        String appBearer="Bearer "+sessions.issue(id).get("accessToken");
+        String webBearer="Bearer "+sessions.issue(id).get("accessToken");
+        mvc.perform(get("/api/locations").param("userId",Long.toString(id)).header("Authorization",webBearer)).andExpect(status().isPaymentRequired());
+        when(play.verify(id,"app-web-receipt")).thenReturn(receipt(true,Instant.now().plus(Duration.ofDays(30))));
+        mvc.perform(post("/api/billing/play/verify").header("Authorization",appBearer)
+                .contentType("application/json").content("{\"purchaseToken\":\"app-web-receipt\"}")).andExpect(status().isOk());
+        mvc.perform(get("/api/billing/play/status").header("Authorization",webBearer)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("SUBSCRIBED")).andExpect(jsonPath("$.canUseBusiness").value(true));
+        mvc.perform(get("/api/locations").param("userId",Long.toString(id)).header("Authorization",webBearer)).andExpect(status().isOk());
+        sql.update("update play_receipts set verified_at=? where user_id=?",Timestamp.from(Instant.now().minusSeconds(301)),id);
+        when(play.verify(id,"app-web-receipt")).thenReturn(receipt(false,Instant.now().minusSeconds(1)));
+        mvc.perform(get("/api/locations").param("userId",Long.toString(id)).header("Authorization",webBearer)).andExpect(status().isPaymentRequired());
+    }
     @Test void grantsExpireAndDoNotChangeAccountRole() {
         User user=user(); long id=user.getUserId();
         sql.update("insert into subscription_access_grants(user_id,expires_at,reason) values(?,?,?)",id,Timestamp.from(Instant.now().plusSeconds(60)),"review fixture");

@@ -2,20 +2,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { api, errorMessage } from '../api/client.js';
 import useLiveRevision from '../components/useLiveRevision.js';
 import { useAuth } from './AuthContext.jsx';
+import { chooseWorkspace, readWorkspace, saveWorkspace } from '../utils/workspaceSelection.js';
 
-const STORAGE_KEY = 'pang3.groupId';
 const GroupContext = createContext(null);
-
-function loadGroupId() {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  return raw ? Number(raw) : null;
-}
 
 export function GroupProvider({ children }) {
   const liveRevision = useLiveRevision(['groups']);
   const { user, loading: authLoading } = useAuth();
   const [groups, setGroups] = useState([]);
-  const [groupId, setGroupIdState] = useState(loadGroupId);
+  const [groupId, setGroupIdState] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(null);
@@ -25,10 +20,9 @@ export function GroupProvider({ children }) {
   accountRef.current = user?.userId;
 
   const setGroupId = useCallback((nextId) => {
-    if (nextId == null) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, String(nextId));
+    saveWorkspace(localStorage, user?.userId, nextId);
     setGroupIdState(nextId);
-  }, []);
+  }, [user?.userId]);
 
   // GET /api/groups/user/{userId} → [{ groupId, groupName, personal, memberCount, regionSido, regionSigungu, ... }]
   // 팀 그룹과 1인 개인 업무공간(personal: true)을 모두 다룬다.
@@ -45,7 +39,11 @@ export function GroupProvider({ children }) {
     try {
       const list = await api.get(`/api/groups/user/${user.userId}`);
       if (!current()) return;
-      setGroups(list ?? []);
+      const available = list ?? [];
+      const selected = chooseWorkspace(available, readWorkspace(localStorage, account));
+      saveWorkspace(localStorage, account, selected);
+      setGroupIdState(selected);
+      setGroups(available);
       loadedOnceRef.current = true;
     } catch (e) {
       if (!current()) return;
@@ -61,6 +59,7 @@ export function GroupProvider({ children }) {
 
   useEffect(() => {
     loadedOnceRef.current = false;
+    setGroupIdState(null);
     setGroups([]); setLoaded(false); setLoading(Boolean(user));
   }, [user?.userId]);
 
@@ -74,19 +73,9 @@ export function GroupProvider({ children }) {
       setGroups([]);
       setLoaded(false);
       loadedOnceRef.current = false;
-      setGroupId(null);
+      setGroupIdState(null);
     }
   }, [user, authLoading, reload, setGroupId, liveRevision]);
-
-  // 그룹 목록이 바뀌면: 1개면 자동 선택, 저장된 groupId가 목록에 없으면 해제
-  useEffect(() => {
-    if (loading || groups.length === 0) return;
-    if (groups.length === 1) {
-      if (groupId !== groups[0].groupId) setGroupId(groups[0].groupId);
-    } else if (groupId != null && !groups.some((g) => g.groupId === groupId)) {
-      setGroupId(null);
-    }
-  }, [groups, groupId, loading, setGroupId]);
 
   const currentGroup = groups.find((g) => g.groupId === groupId) ?? null;
 

@@ -12,8 +12,8 @@ export default function GroupSelectPage() {
   if (error) return <GroupLoadError message={error} />;
   if (!loaded || loading) return <LoadingScreen label="그룹 정보를 불러오는 중…" />;
   if (groups.length === 0) return <NoTeamNotice />;
-  // 그룹이 1개면 GroupContext가 자동 선택하므로 바로 진입
-  if (groups.length === 1 && groupId != null) return <Navigate to="/dashboard" replace />;
+  // Automatic entry also recovers old bookmarks to this page.
+  if (groupId != null && groups.some(group => group.groupId === groupId)) return <Navigate to="/dashboard" replace />;
 
   return (
     <div className="full-center">
