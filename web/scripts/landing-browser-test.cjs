@@ -28,6 +28,8 @@ fs.mkdirSync(out, { recursive: true });
       assert.match(await page.locator('.pw-hero-copy').innerText(), /핀워크 하나로 가능해요/);
       assert.equal(await page.getByRole('link', { name: /핀워크 시작하기/ }).count(), 0);
       assert.equal(await page.getByRole('button', { name: '화면 미리보기', exact: true }).count(), 0);
+      assert.equal(await page.locator('.pw-nav-actions a span').count(), 0);
+      assert.equal(await page.getByText('실제 화면 구성을 바탕으로 한 예시', { exact: true }).count(), 0);
       assert.equal(await page.locator('#customer-support').count(), 0);
       assert.equal(await page.locator('.pw-feature-card').count(), 4);
       assert.match(await page.locator('#feature-route').innerText(), /추천 경로를 확인하고.*효율적으로 방문하세요/s);

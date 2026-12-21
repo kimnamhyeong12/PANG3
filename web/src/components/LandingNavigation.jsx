@@ -47,6 +47,6 @@ export default function LandingNavigation() {
         </div>
       </div>)}
     </nav>
-    <div className="pw-nav-actions"><Link to="/login" className="pw-button pw-button-small">로그인 / 회원가입 <span aria-hidden="true">↗</span></Link><button className="pw-mobile-toggle" type="button" aria-label={mobile ? '메인 메뉴 닫기' : '메인 메뉴 열기'} aria-expanded={mobile} aria-controls="pw-main-navigation" onClick={() => { setMobile(value => !value); setOpen(null); }}><span aria-hidden="true">{mobile ? '×' : '☰'}</span></button></div>
+    <div className="pw-nav-actions"><Link to="/login" className="pw-button pw-button-small">로그인 / 회원가입</Link><button className="pw-mobile-toggle" type="button" aria-label={mobile ? '메인 메뉴 닫기' : '메인 메뉴 열기'} aria-expanded={mobile} aria-controls="pw-main-navigation" onClick={() => { setMobile(value => !value); setOpen(null); }}><span aria-hidden="true">{mobile ? '×' : '☰'}</span></button></div>
   </div></header>;
 }

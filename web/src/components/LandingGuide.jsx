@@ -26,7 +26,7 @@ export default function LandingGuide({ page, onPage }) {
       event.preventDefault(); onPage(next); requestAnimationFrame(() => document.getElementById(`pw-guide-tab-${next}`)?.focus());
     }}>{topics.map((item, index) => <button key={item.label} type="button" id={`pw-guide-tab-${index}`} role="tab" tabIndex={page === index ? 0 : -1} aria-selected={page === index} aria-controls="pw-guide-panel" onClick={() => onPage(index)}>{item.label}</button>)}</div>
     <div className="pw-step-guide" id="pw-guide-panel" role="tabpanel" aria-labelledby={`pw-guide-tab-${page}`}>
-      <header className="pw-guide-heading"><h3>{topic.title}</h3><span>실제 화면 구성을 바탕으로 한 예시</span></header>
+      <header className="pw-guide-heading"><h3>{topic.title}</h3></header>
       {topic.flows.length > 1 && <div className="pw-guide-flows" role="group" aria-label="진행 방법">{topic.flows.map((item, index) => <button type="button" key={item.id} aria-pressed={flowIndex === index} onClick={() => { setFlowIndex(index); setStepIndex(0); }}>{item.label}</button>)}</div>}
       <div className="pw-step-layout">
         <ol className="pw-guide-step-list" aria-label="안내 순서">{flow.steps.map((item, index) => <li key={item.view}><button type="button" aria-label={`단계 ${index + 1}: ${item.title}`} aria-current={stepIndex === index ? 'step' : undefined} onClick={() => move(index)}><span>{index + 1}</span>{item.title}</button></li>)}</ol>
