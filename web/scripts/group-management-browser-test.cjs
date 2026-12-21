@@ -12,7 +12,7 @@ const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
  const checks = [], errors = [];
  try { for (const leader of [true, false]) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
-  await context.addInitScript(mockMaps); await context.addInitScript(() => localStorage.setItem('pang3.groupId', '7'));
+  await context.addInitScript(mockMaps); await context.addInitScript(() => localStorage.setItem('pang3.groupId.1', '7'));
   let members = Array.from({ length: 35 }, (_, i) => ({ userId: i + 1, name: i === 0 ? '내 이름' : `팀원 ${i + 1}`, role: i === 0 && leader ? 'LEADER' : 'MEMBER', loginId: `hidden-login-${i}`, workSido: '숨길 근무지역', joinedAt: '2020-01-01' }));
   let group = { groupId: 7, groupName: '검증 그룹', role: leader ? 'LEADER' : 'MEMBER', personal: false, regionSido: '부산광역시', regionSigungu: '사하구', regionAdmCode: '21100' }, left = false;
   const personal = { groupId: 8, groupName: '개인', personal: true };

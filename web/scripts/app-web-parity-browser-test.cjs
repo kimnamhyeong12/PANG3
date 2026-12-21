@@ -9,7 +9,7 @@ const auth=pending=>({userId:1,loginId:'fixture',name:'테스트',role:'USER',so
  async function fixture({signed=false,socialPending=false}={}){
   const context=await browser.newContext({viewport:{width:390,height:844}});
   await context.addInitScript(mockMaps);
-  await context.addInitScript(()=>{localStorage.setItem('pang3.groupId','7');navigator.permissions.query=async()=>({state:'denied'});
+  await context.addInitScript(()=>{localStorage.setItem('pang3.groupId.1','7');navigator.permissions.query=async()=>({state:'denied'});
    window.open=()=>{window.qaPopup={closed:false,opener:window,location:{href:''},close(){this.closed=true;}};return window.qaPopup;};});
   const state={signed,pending:socialPending,capacity:4,bulk:[],photos:[],register:[],profiles:[],starts:[],polls:[],calls:[],failCapacity:false};
   await context.route('**/api/**',async route=>{
@@ -54,8 +54,8 @@ const auth=pending=>({userId:1,loginId:'fixture',name:'테스트',role:'USER',so
   for(const pending of [false,true]){const {context,page,state}=await fixture({socialPending:pending});try{
    await page.goto(base+'/login');await page.getByRole('button',{name:'Google로 계속하기'}).click();
    if(pending){await page.waitForURL('**/complete-profile');await page.getByLabel('이름',{exact:true}).fill('소셜 새 회원');await page.getByRole('button',{name:'가입 완료',exact:true}).click();assert.equal(state.profiles.length,1);}
-   await page.getByRole('heading',{name:'그룹 선택',exact:true}).waitFor();await page.getByRole('button',{name:/현장팀/}).click();
    await page.waitForURL('**/dashboard');assert.equal(state.starts.length,1);assert.equal(state.polls[0]['x-auth-client'],'web');assert.equal(await page.evaluate(()=>localStorage.getItem('pang3.user')),null);
+   assert.equal(await page.getByRole('heading',{name:'그룹 선택',exact:true}).count(),0);
    const total=page.locator('.stat-card').filter({hasText:'전체 방문지'});await total.getByText('2',{exact:true}).waitFor();
    await page.getByRole('button',{name:'업무공간 선택',exact:true}).click();await page.getByRole('button',{name:'내 개인 업무',exact:true}).click();await total.getByText('1',{exact:true}).waitFor();
    await page.screenshot({path:path.join(out,`social-${pending?'new':'existing'}-dashboard.png`),fullPage:true});
