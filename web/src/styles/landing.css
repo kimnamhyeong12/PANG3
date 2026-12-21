@@ -255,3 +255,26 @@
   .pw-hero-inner { padding-bottom: 40px; }
   .pw-route-summary { bottom: -22px; right: 0; }
 }
+.pw-guide-code{width:100%;min-width:0;}
+.pw-guide-expand{display:block;margin:12px 0 0 auto;border:0;background:transparent;font:inherit;font-size:12px;color:#2f6fed;min-height:44px;padding:8px 0;cursor:pointer;}
+.pw-guide-code-expanded{width:100%;max-width:980px;margin:auto;}
+.pw-guide-code-expanded .pgd{font-size:15px;}
+.pw-guide-code-expanded .pgd-panel{padding:36px;}
+.pw-guide-code-expanded .pgd-auth{max-width:440px;}
+.pw-sample.pw-sample-inline{display:block;padding-top:70px;padding-bottom:80px;}
+.pw-sample-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:30px;margin-bottom:32px;}
+.pw-sample-intro h2{margin:12px 0 16px;font-size:32px;line-height:1.5;letter-spacing:-1px;}
+.pw-sample-intro p{font-size:14px;line-height:1.8;color:#72839b;}
+.pw-sample-intro>.pw-button{display:inline-flex;gap:10px;align-items:center;white-space:nowrap;}
+.pw-hwpx-pages{background:#e9eef6;border:1px solid #dce4f2;border-radius:16px;padding:36px;}
+.pw-hwpx-pages figure{margin:0 auto 24px;max-width:900px;}
+.pw-hwpx-pages figure:last-child{margin-bottom:0;}
+.pw-hwpx-pages img{display:block;width:100%;height:auto;background:white;box-shadow:0 6px 24px #18365b15;}
+.pw-hwpx-pages figcaption{text-align:center;font-size:12px;line-height:1.5;color:#72839b;margin-top:16px;}
+.pw-help-heading{padding-top:62px;}
+.pw-help-heading>a{font-size:13px;color:#71829b;display:inline-flex;align-items:center;min-height:44px;}
+.pw-help-heading h1{font-size:38px;letter-spacing:-1.2px;margin:20px 0 12px;}
+.pw-help-heading p{font-size:15px;line-height:1.8;color:#72839b;}
+.pw-help-page .pw-support{padding-top:30px;}
+.pw-help-page .pw-contact{scroll-margin-top:110px;}
+@media(max-width:700px){.pw-guide-heading>span{line-height:1.6;}.pw-sample.pw-sample-inline{padding-top:35px;padding-bottom:45px;}.pw-sample-intro{align-items:flex-start;flex-direction:column;gap:20px;}.pw-sample-intro h2{font-size:27px;}.pw-sample-intro p{font-size:12px;}.pw-hwpx-pages{padding:12px;border-radius:10px;}.pw-help-heading{padding-top:32px;}.pw-help-heading h1{font-size:30px;}.pw-help-page .pw-nav-inner{gap:12px;}.pw-help-page .pw-nav-inner>.pw-button{font-size:11px;}.pw-guide-code-expanded .pgd-panel{padding:18px;}}

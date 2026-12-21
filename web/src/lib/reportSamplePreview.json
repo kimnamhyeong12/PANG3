@@ -1,0 +1,12 @@
+{
+  "source": "/samples/pinwork-report.hwpx",
+  "sha256": "588cb232c5819e07d34f75b1dc0c7843a4bbc469166488c7025fbc2b82db65e3",
+  "renderer": "rhwp-python 0.8.1 (MIT)",
+  "pages": [
+    {
+      "src": "/samples/pinwork-hwpx-page-1.svg",
+      "width": 793.7066666666667,
+      "height": 1122.48
+    }
+  ]
+}

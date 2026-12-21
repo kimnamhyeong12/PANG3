@@ -26,7 +26,7 @@ function RouteArtwork() {
       {[[120, 95], [235, 45], [280, 160]].map(([x, y], i) => <g key={i} className={`lfa-stop lfa-stop-${i + 1}`} style={{ transformOrigin: `${x}px ${y}px` }}><circle cx={x} cy={y} r="14" fill="#fff" /><circle cx={x} cy={y} r="11" fill="#2764e7" /><text x={x} y={y + 4} textAnchor="middle" fill="#fff" fontSize="11" fontWeight="700">{i + 1}</text></g>)}
       <text x="40" y="190" textAnchor="middle" fill="#60758c" fontSize="10">출발</text>
     </svg>
-    <div className="lfa-map-result"><span>✓</span> 방문 순서가 정리됐어요</div>
+    <div className="lfa-map-result"><span>✓</span> 추천 경로 · 방문지는 직접 선택</div>
   </div>;
 }
 

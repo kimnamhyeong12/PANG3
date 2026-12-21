@@ -7,6 +7,7 @@ import { LoadingScreen } from './components/Loading.jsx';
 import GroupLoadError from './components/GroupLoadError.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import LandingPage from './pages/LandingPage.jsx';
+import HelpPage from './pages/HelpPage.jsx';
 import SupportPage from './pages/SupportPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import SocialSignupPage from './pages/SocialSignupPage.jsx';
@@ -54,6 +55,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/help" element={<HelpPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/account-deletion" element={<PrivacyPage deletion />} />
       <Route path="/join/:token" element={<GroupJoinPage />} />

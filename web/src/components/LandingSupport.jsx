@@ -3,15 +3,15 @@ import { SUPPORT_FAQ } from '../../../frontend/constants/support.js';
 
 const general = [
   { id: 'solo', question: '혼자서도 사용할 수 있나요?', answer: '개인 업무공간에서 혼자 사용할 수 있어요. 팀원과 함께 사용하려면 그룹을 만들고 초대 링크를 공유하세요.' },
-  { id: 'platform', question: '앱과 웹은 어떻게 다른가요?', answer: '앱은 현장에서 방문지를 등록하고 길 안내를 받거나 사진과 메모를 기록할 때 사용해요. 웹에서는 업무 현황과 팀의 기록을 확인하고 보고서를 내려받을 수 있어요.' },
-  { id: 'limit', question: '방문지는 몇 개까지 등록할 수 있나요?', answer: '하루 방문지는 최대 10곳까지 등록할 수 있어요. 직접 등록하거나 사진과 엑셀에서 가져오는 방문지도 같은 한도에 포함돼요.' },
+  { id: 'platform', question: '앱과 웹은 어떻게 다른가요?', answer: '앱에서는 방문지를 등록하고 길 안내를 받으며 현장 보고서를 바로 작성할 수 있어요. 웹에서도 같은 계정으로 업무 현황과 보고서를 확인하고 내려받을 수 있어요.' },
+  { id: 'limit', question: '무료 체험은 어디까지 이용할 수 있나요?', answer: '가입 후 7일 동안 개인 방문지 총 7곳과 보고서 총 7건을 만들 수 있어요. 앱과 웹의 사용량을 합산하며, 그룹 기능과 체험 종료 후 업무 기능은 구독이 필요해요.' },
   { id: 'format', question: '보고서는 어떤 파일로 받을 수 있나요?', answer: 'HWPX 파일로 내려받을 수 있어요. 웹에서는 브라우저로 열어볼 수 있는 HTML 통합보고서도 받을 수 있어요. 보고서 샘플에서 파일 형식을 직접 확인해 보세요.' },
 ];
 
 export default function LandingSupport({ tab, onTab }) {
   const questions = tab === 'troubleshooting' ? SUPPORT_FAQ : general;
   return <section className="pw-support pw-container" id="customer-support" aria-labelledby="pw-support-heading">
-    <h2 id="pw-support-heading">고객지원</h2>
+    <h2 id="pw-support-heading">이용 도움말</h2>
     <div className="pw-support-body" id="faq"><div className="pw-support-tabs" role="tablist" aria-label="고객지원 항목" onKeyDown={event => {
       if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
       const next = event.key === 'Home' ? 'general' : event.key === 'End' ? 'troubleshooting' : tab === 'general' ? 'troubleshooting' : 'general';

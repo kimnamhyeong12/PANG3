@@ -16,13 +16,8 @@ const groups = [
   { id: 'report', label: '보고서 샘플', href: '#report-sample', items: [
     { label: '보고서 미리보기', href: '#report-sample' },
     { label: 'HWPX 샘플 받기', href: '/samples/pinwork-report.hwpx', download: '핀워크_보고서_샘플.hwpx' },
-    { label: 'HTML 샘플 받기', href: '/samples/pinwork-report.html', download: '핀워크_보고서_샘플.html' },
   ] },
-  { id: 'support', label: '고객지원', href: '#customer-support', items: [
-    { label: '자주 묻는 질문', href: '#faq', support: 'general' },
-    { label: '앱 문제 해결', href: '#faq', support: 'troubleshooting' },
-    { label: '문의하기', href: '#contact' },
-  ] },
+
 ];
 
 export default function LandingNavigation() {
