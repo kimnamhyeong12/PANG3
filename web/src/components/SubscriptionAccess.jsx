@@ -31,7 +31,7 @@ export function SubscriptionPage({ access, error, retry }) {
       <div className="subscription-actions"><button type="button" className="btn-primary" onClick={refresh} disabled={checking}>{checking ? '이용 상태 확인 중…' : error ? '다시 확인' : '구독 상태 다시 확인'}</button>
         {access?.canUseBusiness && <Link className="btn-secondary" to="/dashboard">개인 업무 계속하기</Link>}
         <button type="button" className="btn-secondary" onClick={() => { logout(); navigate('/login', { replace: true }); }}>다른 계정으로 로그인</button></div>
-      <nav className="subscription-links" aria-label="계정 및 이용 도움말"><Link to="/settings">계정 설정</Link><Link to="/support">고객센터</Link><Link to="/privacy">개인정보처리방침</Link></nav>
+      <nav className="subscription-links" aria-label="계정 및 이용 도움말"><Link to="/settings">계정 설정·탈퇴</Link><Link to="/support">고객센터</Link><Link to="/privacy">개인정보처리방침</Link></nav>
     </div>
   </AuthLayout></div>;
 }

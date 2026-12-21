@@ -8,6 +8,7 @@ const base=process.env.PARITY_QA_URL||'http://127.0.0.1:15176';
   let access={enforced:true,state:'EXPIRED',canUseBusiness:false,groupAccess:false};
   await context.route('**/api/**',route=>{
    const path=new URL(route.request().url()).pathname;
+   if(!path.startsWith('/api/'))return route.continue();
    let data=[];
    if(path==='/api/auth/refresh')data={userId:1,loginId:'fixture',name:'Fixture',role:'USER',accessToken:'synthetic-fixture',expiresAt:'2099-01-01T00:00:00Z'};
    if(path==='/api/billing/play/status')data=access;
@@ -15,8 +16,9 @@ const base=process.env.PARITY_QA_URL||'http://127.0.0.1:15176';
    return route.fulfill({status:path.includes('/sync/')?503:200,contentType:'application/json',body:JSON.stringify(data)});
   });
   const page=await context.newPage();
+  page.on('pageerror', error => console.error(error.message));
   await page.goto(base+'/dashboard');
-  await page.getByRole('heading',{name:'7일 체험이 종료됐어요',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'7일 체험이 종료됐어요',exact:true}).waitFor().catch(async error => { console.error(await page.locator('body').innerText()); throw error; });
   assert.equal(await page.getByRole('link',{name:'계정 설정·탈퇴',exact:true}).count(),1);
   assert.equal(await page.getByRole('link',{name:'고객센터',exact:true}).count(),1);
   await page.goto(base+'/support');
@@ -32,4 +34,4 @@ const base=process.env.PARITY_QA_URL||'http://127.0.0.1:15176';
   await context.close();
   console.log('PASS web subscription access: expiry locks business, support/account links remain available, shared groups require subscription, malformed status fails closed');
  } finally {await browser.close();}
-})().catch(error=>{console.error(error.message);process.exitCode=1;});
+})().catch(error=>{console.error(error.stack || error.message);process.exitCode=1;});
