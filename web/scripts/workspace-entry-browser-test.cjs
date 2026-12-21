@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || '../../tmp/design-browser-tests/node_modules/playwright-core');
 const base = process.env.REVIEW_QA_URL || 'http://127.0.0.1:15180';
 
@@ -50,6 +52,17 @@ const base = process.env.REVIEW_QA_URL || 'http://127.0.0.1:15180';
     await page.reload();
     await page.getByRole('heading', { name: '7일 체험이 종료됐어요' }).waitFor();
     assert.equal(await workspace().count(), 0);
+    const output = path.resolve(__dirname, '../../output/subscription-layout');
+    fs.mkdirSync(output, { recursive: true });
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 1000 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+      assert.ok((await page.getByRole('button', { name: '구독 상태 다시 확인' }).boundingBox()).height >= 44);
+      await page.screenshot({ path: path.join(output, `subscription-${width}.png`), fullPage: true });
+    }
+    await page.getByRole('button', { name: '다른 계정으로 로그인' }).click();
+    await page.waitForURL('**/login');
+    await page.getByRole('heading', { name: '로그인', exact: true }).waitFor();
     assert.deepEqual(errors, []);
     console.log('PASS automatic entry, saved workspace, old bookmark, account separation, removed group, subscription gate');
     await context.close();

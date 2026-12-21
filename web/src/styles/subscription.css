@@ -1,0 +1,25 @@
+.subscription-page .auth-card{max-width:560px;padding:36px;box-shadow:var(--shadow-md);}
+.subscription-page .auth-heading{margin-bottom:24px;}
+.subscription-body{display:grid;gap:22px;min-width:0;}
+.subscription-account{display:flex;align-items:center;gap:12px;padding:16px;background:var(--bg);border-radius:14px;min-width:0;}
+.subscription-avatar{display:grid;place-items:center;flex-shrink:0;width:40px;height:40px;border-radius:12px;background:var(--navy-soft);color:var(--navy);font-weight:700;}
+.subscription-account>div{display:grid;gap:4px;min-width:0;flex:1;}
+.subscription-account strong{font-size:14px;overflow-wrap:anywhere;}
+.subscription-account div span{font-size:12px;color:var(--text-soft);overflow-wrap:anywhere;}
+.subscription-badge{flex-shrink:0;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:6px 10px;font-size:11px;font-weight:600;color:var(--text-soft);}
+.subscription-guide{border:1px solid var(--border);border-radius:16px;padding:20px;}
+.subscription-guide h2{font-size:15px;margin:0 0 20px;}
+.subscription-guide ol{list-style:none;margin:0;padding:0;display:grid;gap:20px;}
+.subscription-guide li{display:flex;gap:12px;align-items:flex-start;}
+.subscription-guide li>span{display:grid;place-items:center;width:26px;height:26px;flex-shrink:0;background:var(--navy-soft);color:var(--navy);border-radius:50%;font-size:12px;font-weight:700;}
+.subscription-guide strong{font-size:14px;line-height:1.7;}
+.subscription-guide p,.subscription-note{font-size:13px;line-height:1.8;color:var(--text-soft);margin:4px 0 0;word-break:keep-all;overflow-wrap:anywhere;}
+.subscription-note{margin:0;}
+.subscription-actions{display:grid;gap:10px;}
+.subscription-actions>*{width:100%;min-height:48px;padding:12px 14px;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1.6;text-align:center;}
+.subscription-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px;border-top:1px solid var(--border);padding-top:14px;}
+.subscription-links a{display:inline-flex;align-items:center;min-height:44px;font-size:12px;color:var(--text-soft);}
+.subscription-trial{background:var(--navy-soft);border-radius:14px;padding:18px;font-size:14px;color:var(--navy-dark);}
+.subscription-trial p{margin:8px 0;}.subscription-trial>span{font-size:12px;}
+@media(max-width:520px){.subscription-page .auth-card{padding:26px 22px;}.subscription-guide{padding:18px 16px;}.subscription-body{gap:18px;}}
+@media(max-width:350px){.subscription-page .auth-card{padding:24px 16px;}.subscription-account{gap:8px;padding:12px;}}
