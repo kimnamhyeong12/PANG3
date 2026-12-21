@@ -54,7 +54,9 @@ const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
    const scroll = await page.getByLabel('팀원 목록', { exact: true }).evaluate(e => { e.scrollTop = 200; return { top: e.scrollTop, overflow: e.scrollHeight > e.clientHeight }; }); if (!scroll.overflow) { console.log(await team.evaluate(e => ({ height: e.offsetHeight, scroll: e.querySelector('.group-members-scroll').offsetHeight, styles: getComputedStyle(e.querySelector('.group-members-scroll')).cssText, gridHeight: e.parentElement.offsetHeight }))); await page.screenshot({ path: path.join(output, 'layout-failure.png'), fullPage: true }); } assert(scroll.overflow && scroll.top > 0);
    assert.equal(await team.getByText(/hidden-login|숨길 근무지역|2020\.01\.01/).count(), 0);
    assert.equal(await settings.getByText(/그룹 리더만|부산광역시만 제공/).count(), 0); assert((await settings.innerText()).includes('기본 정보'));
+   const linkResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/groups/7/invite-links' && response.status() === 200);
    await team.getByRole('button', { name: '팀원 초대', exact: true }).click(); const invite = page.getByRole('dialog', { name: '팀원 초대', exact: true });
+   await linkResponse;
    await invite.getByLabel('초대 링크', { exact: true }).waitFor(); assert.equal(state.links, 1); assert.equal(state.directInvites, 0);
    await invite.getByRole('button', { name: '링크 복사' }).click(); assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'https://pinwork.co.kr/join/fixture-link'); await invite.getByRole('button', { name: '닫기', exact: true }).click();
    if (leader) {
