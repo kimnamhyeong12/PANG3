@@ -1,11 +1,11 @@
 // Real web components, isolated local API/SDK fixtures. No production writes.
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require('../../tmp/design-browser-tests/node_modules/playwright-core');
-process.env.PLAYWRIGHT_MODULE ||= require.resolve('../../tmp/design-browser-tests/node_modules/playwright-core');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || '../../tmp/design-browser-tests/node_modules/playwright-core');
+
 const { mockMaps, mockChangeStream } = require('./map-app-browser-test.cjs');
 const root = path.resolve(__dirname, '../..');
-const out = path.join(root, 'web/public/guide');
+const out = path.join(root, 'web/public/guide-ui');
 const base = process.env.REVIEW_QA_URL || 'http://127.0.0.1:15176';
 fs.mkdirSync(out, { recursive: true });
 const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
@@ -13,7 +13,7 @@ const user = { userId: 1, name: '예제 담당자', loginId: 'example', role: 'U
 const group = { groupId: 7, groupName: '예제 현장팀', personal: false, role: 'LEADER', memberCount: 2 };
 const visits = [1, 2, 3].map((n, i) => ({ taskId: n, id: n, assigneeUserId: 1, assigneeName: user.name, detailAddress: `예제 현장 ${String.fromCharCode(65 + i)}`, roadAddress: `예제 위치 ${n}`, taskCategory: '시설물 점검', lat: 35.107 + i * .001, lng: 128.966 + i * .001, status: 'pending', taskStatus: 'pending', workDate: day, scheduledDate: day, createdAt: day + 'T09:00:00' }));
 const photos = ['작업 전', '작업 중', '작업 후'].map((slot, index) => ({ index, slot, url: '/api/files/guide.jpg' }));
-const record = { ...visits[0], progressId: 21, reportName: '예제 현장 점검 보고서', autoTitle: '예제 현장 점검', mainComment: '시설물 점검 내용을 기록했습니다.', revision: 'example-1', canEdit: true, createdAt: day + 'T10:00:00', progressStatus: 'complete', photos };
+const record = { ...visits[0], address: '예제 현장 A', authorName: user.name, category: '시설물 점검', adminDong: '예제동', completedAt: day, progressId: 21, reportName: '예제 현장 점검 보고서', autoTitle: '예제 현장 점검', mainComment: '시설물 점검 내용을 기록했습니다.', revision: 'example-1', canEdit: true, createdAt: day + 'T10:00:00', progressStatus: 'complete', photos };
 const topics = [
   { label: '처음 시작하기', title: '웹에서 업무 시작하기', flows: [{ id: 'start', label: '로그인과 첫 화면', steps: [] }] },
   { label: '방문지 등록', title: '방문지 등록하기', flows: ['검색', '엑셀', '사진'].map((label, i) => ({ id: ['search', 'excel', 'photo'][i], label, steps: [] })) },
@@ -24,14 +24,14 @@ const topics = [
 
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
-  let page, authenticated = false;
+  let page, authenticated = true;
   const errors = [];
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 840 }, deviceScaleFactor: 1 });
     await context.addInitScript('(' + mockMaps.toString().replaceAll('부산 사하구 하단동 검증 주소', '예제 위치').replaceAll('부산 사하구 하단동', '예제 위치').replaceAll('검증 방문지', '예제 현장 D') + ')();');
     await context.addInitScript(mockChangeStream);
     await context.addInitScript(() => {
-      localStorage.setItem('pang3.groupId', '7');
+      localStorage.setItem('pang3.groupId.1', '7');
       navigator.geolocation.watchPosition = callback => { setTimeout(() => callback({ coords: { latitude: 35.106, longitude: 128.966, accuracy: 5 } }), 0); return 1; };
       navigator.geolocation.getCurrentPosition = callback => callback({ coords: { latitude: 35.106, longitude: 128.966, accuracy: 5 } });
       navigator.geolocation.clearWatch = () => {};
@@ -42,6 +42,7 @@ const topics = [
       if (!['localhost', '127.0.0.1'].includes(url.hostname)) return route.abort();
       if (!p.startsWith('/api/')) return route.continue();
       const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+      if (p === '/api/billing/play/status') return json({enforced:false,canUseBusiness:true,groupAccess:true});
       if (p === '/api/auth/refresh') return authenticated ? json({ ...user, accessToken: 'guide-only', expiresAt: '2099-01-01T00:00:00Z' }) : json({}, 401);
       if (p === '/api/auth/social/providers') return json({ google: true, kakao: true });
       if (p === '/api/sync/me') return json(user);
@@ -68,15 +69,41 @@ const topics = [
     async function capture(topic, flow, title, description, target, name, frame = null) {
       await target.waitFor({ state: 'visible' });
       await target.scrollIntoViewIfNeeded();
-      const bounds = await target.boundingBox();
-      const area = frame ? await frame.boundingBox() : { x: 0, y: 0, width: 1280, height: 840 };
-      if (!bounds || !area) throw Error('Capture area unavailable: ' + name);
-      if (frame) await frame.screenshot({ path: path.join(out, name + '.png') });
-      else await page.screenshot({ path: path.join(out, name + '.png') });
-      const hotspot = { x: (bounds.x - area.x) / area.width * 100, y: (bounds.y - area.y) / area.height * 100, width: bounds.width / area.width * 100, height: bounds.height / area.height * 100 };
-      if (hotspot.x < -1 || hotspot.y < -1 || hotspot.x + hotspot.width > 101 || hotspot.y + hotspot.height > 101) throw Error('Hotspot outside image: ' + name);
-      topics[topic].flows.find(f => f.id === flow).steps.push({ title, description, image: '/guide/' + name + '.png', imageWidth: Math.round(area.width), imageHeight: Math.round(area.height), hotspot });
-      console.log('Captured ' + name);
+      const snapshot = await target.evaluate(async (element, name) => {
+        const selectors = name.startsWith('record-') && name !== 'record-open' ? '.pe-panel' : name === 'route-mode' ? '.app-map-tools' : '.modal, .app-map-sheet, .app-map-registration-panel, .app-map-visit-panel, .report-card, .panel';
+        const source = element.closest(selectors) || element.parentElement;
+        const clone = source.cloneNode(true);
+        const controls = source.querySelectorAll('input,textarea,select');
+        clone.querySelectorAll('input,textarea,select').forEach((node,index) => {
+          const original=controls[index];
+          if(node.tagName==='TEXTAREA')node.textContent=original.value;
+          else if(node.tagName==='SELECT')Array.from(node.options).forEach((o,i)=>{if(original.options[i].selected)o.setAttribute('selected','');else o.removeAttribute('selected');});
+          else {node.setAttribute('value',original.value);if(original.checked)node.setAttribute('checked','');else node.removeAttribute('checked');}
+        });
+        const originals = source.querySelectorAll('img');
+        const images = clone.querySelectorAll('img');
+        for(let i=0;i<images.length;i++) {
+          if(!originals[i].src || originals[i].src.startsWith('data:'))continue;
+          const blob=await (await fetch(originals[i].src)).blob();
+          images[i].src=await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.readAsDataURL(blob);});
+        }
+        const style=getComputedStyle(source);
+        for(const key of style)if(key.startsWith('--'))clone.style.setProperty(key,style.getPropertyValue(key));
+        const width=Math.ceil(source.getBoundingClientRect().width), height=Math.ceil(source.scrollHeight);
+        for(const [key,value] of Object.entries({position:'relative',inset:'auto',transform:'none',margin:'0',width:'100%',maxWidth:'none',maxHeight:'none',height:'auto',overflow:'visible'}))clone.style[key]=value;
+        const css=Array.from(document.styleSheets).flatMap(sheet=>{try{return Array.from(sheet.cssRules).filter(rule=>!rule.cssText.startsWith('@font-face')).map(rule=>rule.cssText);}catch{return[];}}).join('\n');
+        let html=clone.outerHTML;
+        for(let ancestor=source.parentElement;ancestor && ancestor!==document.body;ancestor=ancestor.parentElement) {
+          if(ancestor.className && typeof ancestor.className==='string')html='<div class="'+ancestor.className.replaceAll('"','&quot;')+'" style="display:block;position:relative;inset:auto;width:100%;height:auto;min-height:0;max-height:none;margin:0;padding:0;overflow:visible">'+html+'</div>';
+        }
+        return {html,css,width,height,sourceClass:source.className};
+      }, name);
+      fs.writeFileSync(path.join(out,'ui.css'),snapshot.css+'\n@font-face{font-family:PinworkIonicons;src:url(/guide-ui/Ionicons.ttf) format("truetype");font-weight:normal;font-style:normal;}');
+      const typography=fs.readFileSync(path.join(root,'web/index.html'),'utf8').match(/<link\s+href="https:\/\/fonts\.googleapis\.com[^"]+"[^>]*>/)?.[0] || '';
+      const html='<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'self\' \'unsafe-inline\' https://fonts.googleapis.com; font-src \'self\' data: https://fonts.gstatic.com; img-src \'self\' data:;">'+typography+'<link rel="stylesheet" href="/guide-ui/ui.css"><style>html,body{margin:0!important;padding:0!important;width:100%;height:auto;min-height:0;overflow:hidden;background:transparent;}body{pointer-events:none;}*{animation:none!important;transition:none!important;}</style></head><body><div inert>'+snapshot.html+'</div></body></html>';
+      fs.writeFileSync(path.join(out,name+'.html'),html);
+      topics[topic].flows.find(f=>f.id===flow).steps.push({title,description,view:name,document:'/guide-ui/'+name+'.html',width:snapshot.width,height:snapshot.height,sourceClass:snapshot.sourceClass});
+      console.log('Exported real component HTML '+name+' '+snapshot.sourceClass);
     }
     const go = async route => { await page.goto(base + route); };
     const recordFrame = () => {
@@ -93,14 +120,6 @@ const topics = [
         screenshot({ path: file }) { return page.screenshot({ path: file, clip }); },
       };
     };
-    await go('/login');
-    await capture(0, 'start', '계정이 없다면 회원가입을 누르세요', '이미 계정이 있으면 아이디와 비밀번호를 입력해 로그인하세요. 간편 로그인도 사용할 수 있어요.', page.getByRole('link', { name: '회원가입', exact: true }), 'start-login', page.locator('.login-card'));
-    await page.getByRole('link', { name: '회원가입', exact: true }).click();
-    await capture(0, 'start', '아이디 중복 확인 후 가입 정보를 입력하세요', '필수 정보를 입력하고 회원가입을 마치세요. 가입이 완료되면 로그인 화면에서 접속할 수 있어요.', page.getByRole('button', { name: /중복 확인/ }), 'start-register', page.locator('.login-card'));
-    authenticated = true; await go('/dashboard');
-    await page.getByText('예제 위치 1', { exact: true }).waitFor();
-    await capture(0, 'start', '지도 메뉴에서 방문지 관리를 시작하세요', '대시보드에서 업무 현황을 확인하고 왼쪽 지도 메뉴로 이동하세요.', page.locator('.sidebar').getByRole('link', { name: '지도', exact: true }), 'start-dashboard');
-
     await go('/map'); await page.locator('.app-map-visit').first().waitFor();
     await capture(1, 'search', '주소 또는 장소 검색을 누르세요', '웹에서는 지도 왼쪽에 등록 메뉴가 있어요. 사진이나 엑셀로 가져올 때도 이 메뉴에서 시작하세요.', page.getByRole('button', { name: '주소 또는 장소 검색', exact: true }), 'visit-search-open');
     await page.getByRole('button', { name: '주소 또는 장소 검색', exact: true }).click();
@@ -151,8 +170,10 @@ const topics = [
     await page.getByRole('button', { name: '다운로드', exact: true }).first().click();
     await capture(4, 'download', 'HWPX 또는 HTML을 선택하세요', 'HWPX는 한글 문서로 편집할 때, HTML은 브라우저로 확인할 때 사용할 수 있어요.', page.getByRole('button', { name: 'HWPX', exact: true }).first(), 'report-format');
     if (errors.length) throw Error(errors.join('\n'));
-    fs.writeFileSync(path.join(root, 'web/src/lib/landingGuideSteps.json'), JSON.stringify(topics, null, 2));
-    console.log('PASS captured actual web UI steps and measured clickable targets.');
+    fs.writeFileSync(path.join(root, 'web/src/lib/landingGuideSteps.json'), JSON.stringify(topics.slice(1), null, 2));
+    fs.copyFileSync(path.join(root,'web/src/assets/Ionicons.ttf'),path.join(out,'Ionicons.ttf'));
+    fs.copyFileSync(path.join(root,'web/src/assets/Ionicons-LICENSE'),path.join(out,'Ionicons-LICENSE'));
+    console.log('PASS exported actual component DOM and styles without screenshots.');
   } catch (error) {
     if (page) { await page.screenshot({ path: path.join(root, 'output/guide-capture-failure.png') }); fs.writeFileSync(path.join(root, 'output/guide-capture-failure.txt'), await page.locator('body').innerText()); }
     throw error;

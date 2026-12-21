@@ -59,22 +59,22 @@ fs.mkdirSync(out, { recursive: true });
         if (topics[i].flows.length > 1) await panel.getByRole('button', { name: flow.label, exact: true }).click();
         for (let step = 0; step < flow.steps.length; step++) {
           await panel.locator('.pw-guide-step-list button').nth(step).click();
-          assert.equal(await panel.locator('.pgd').getAttribute('data-view'), flow.steps[step].view);
-          assert.ok(await panel.locator('.pgd-target').count() > 0, flow.steps[step].view);
-          assert.equal(await panel.locator('.pgd-bar small').count(), 0);
-          assert.equal(await panel.getByText('사용 가이드 · 예제 화면', { exact: true }).count(), 0);
-          assert.equal(await panel.locator('img').count(), 0, 'guide is rendered from code');
+          const frame = page.frameLocator('iframe.pw-guide-frame');
+          assert.equal(await panel.locator('iframe').getAttribute('src'), flow.steps[step].document);
+          const selector = '.' + flow.steps[step].sourceClass.trim().split(/\s+/).join('.');
+          await frame.locator(selector).first().waitFor();
+          assert.ok((await frame.locator('body').innerText()).trim().length > 0);
+          assert.equal(await frame.locator('script').count(), 0);
+          if (await frame.locator('.app-icon').count()) assert.equal(await frame.locator('body').evaluate(async element => { await element.ownerDocument.fonts.ready; return [...element.ownerDocument.fonts].some(font => font.family === 'PinworkIonicons' && font.status === 'loaded'); }), true);
+          assert.equal(await panel.locator('.pgd, .pgd-target, .pw-guide-expand').count(), 0);
+          assert.equal(await page.getByText('파란색으로 표시된 부분을 확인하세요.', { exact: true }).count(), 0);
+          if (['record-edit', 'visit-excel-selection', 'group-invite'].includes(flow.steps[step].view)) await panel.locator('iframe').screenshot({ path: path.join(out, flow.steps[step].view + '.png') });
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         }
       }
     }
-    await page.getByRole('button', { name: '현재 단계 화면 크게 보기 ↗', exact: true }).click();
-    const zoom = page.locator('.pw-guide-zoom');
-    await zoom.waitFor();
-    assert.equal(await zoom.locator('.pgd').count(), 1);
-    assert.equal(await zoom.locator('img').count(), 0);
-    await page.keyboard.press('Escape');
-    assert.equal(await zoom.isVisible(), false);
+    assert.equal(await page.getByRole('button', { name: /현재 단계 화면 크게 보기/ }).count(), 0);
+    assert.equal(await page.locator('.pw-guide-zoom').count(), 0);
     await page.getByRole('button', { name: '사용 가이드 하위 메뉴', exact: true }).click();
     await page.getByRole('link', { name: '그룹 초대와 보고서 만들기', exact: true }).click();
     assert.equal(await page.getByRole('tab', { name: '그룹·보고서', exact: true }).getAttribute('aria-selected'), 'true');
@@ -98,6 +98,6 @@ fs.mkdirSync(out, { recursive: true });
     await page.getByRole('heading', { name: '로그인', exact: true }).waitFor();
     assert.deepEqual(errors, []);
     await context.close();
-    console.log('PASS hero copy, single login entry, all code-based guide steps, vector HWPX preview/download, separate help page and mobile layouts');
+    console.log('PASS hero copy, single login entry, actual frontend HTML/styles for every guide step, vector HWPX preview/download, separate help page and mobile layouts');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error.stack || error.message); process.exitCode = 1; });

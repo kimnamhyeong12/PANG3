@@ -278,3 +278,6 @@
 .pw-help-page .pw-support{padding-top:30px;}
 .pw-help-page .pw-contact{scroll-margin-top:110px;}
 @media(max-width:700px){.pw-guide-heading>span{line-height:1.6;}.pw-sample.pw-sample-inline{padding-top:35px;padding-bottom:45px;}.pw-sample-intro{align-items:flex-start;flex-direction:column;gap:20px;}.pw-sample-intro h2{font-size:27px;}.pw-sample-intro p{font-size:12px;}.pw-hwpx-pages{padding:12px;border-radius:10px;}.pw-help-heading{padding-top:32px;}.pw-help-heading h1{font-size:30px;}.pw-help-page .pw-nav-inner{gap:12px;}.pw-help-page .pw-nav-inner>.pw-button{font-size:11px;}.pw-guide-code-expanded .pgd-panel{padding:18px;}}
+.pw-guide-frame-wrap{width:100%;min-width:0;margin-inline:auto;}
+.pw-guide-frame{display:block;width:100%;border:1px solid #dce4f2;border-radius:10px;background:#f1f4fc;pointer-events:none;}
+.pw-guide-step-controls>div{margin-left:auto;}
