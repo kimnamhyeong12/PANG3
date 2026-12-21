@@ -61,7 +61,7 @@ export function errorMessage(error, fallback) {
 
 // 서버 자체 장애(게이트웨이 오류, 네트워크 끊김) 여부
 export function isServerDown(error) {
-  return !(error instanceof ApiError) || [502, 503, 504].includes(error.status);
+  return !Number.isFinite(error?.status) || error.status === 0 || [502, 503, 504].includes(error.status);
 }
 
 // 파일 다운로드: Blob으로 받는다 (실패 시 ApiError)
