@@ -6,10 +6,17 @@ import hashlib
 import json
 import pathlib
 import re
+from zipfile import ZipFile
+from xml.etree import ElementTree
 import rhwp
 
 root = pathlib.Path(__file__).resolve().parents[1]
 source = root / 'public/samples/pinwork-report.hwpx'
+# Validate with a separate XML parser before a permissive renderer can hide errors.
+with ZipFile(source) as package:
+    for name in package.namelist():
+        if name.endswith('.xml'):
+            ElementTree.fromstring(package.read(name))
 document = rhwp.parse(source)
 pages = []
 for index in range(document.page_count):

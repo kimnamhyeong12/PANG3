@@ -34,6 +34,7 @@ async function until(fn) { for (let i = 0; i < 80; i++) { if (await fn()) return
         const req = route.request(), u = new URL(req.url()), p = u.pathname;
         if (!p.startsWith('/api/') || !['localhost', '127.0.0.1'].includes(u.hostname)) return route.continue();
         const json = data => route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) });
+        if (p === '/api/billing/play/status') return json({ enforced: true, state: 'SUBSCRIBED', canUseBusiness: true, groupAccess: true });
         if (p === '/api/auth/refresh') return json({ ...profile, accessToken: 'fixture', expiresAt: '2099-01-01T00:00:00Z' });
         if (p === '/api/groups/user/1') return json([{ groupId: 7, groupName: '검증 그룹', personal: false }]);
         if (p.includes('/locations/group/')) return json(tasks);
@@ -69,6 +70,8 @@ async function until(fn) { for (let i = 0; i < 80; i++) { if (await fn()) return
         assert.equal(await page.getByRole('toolbar', { name: '지도 도구' }).getByRole('button').count(), 6);
         for (const name of ['현재 위치', '확대', '축소']) assert.equal(await page.getByRole('button', { name, exact: true }).count(), 1);
         if (allowed || registered) {
+          assert.equal(state.orders.length, 0, 'Recommendation starts only on user request');
+          await page.getByRole('button', { name: '경로최적화', exact: true }).click();
           await until(() => state.orders.length > 0);
           const order = state.orders.at(-1); assert.deepEqual(order.currentLocation, allowed ? current : home);
           assert.deepEqual(order.returnLocation, registered ? home : undefined);
@@ -89,10 +92,12 @@ async function until(fn) { for (let i = 0; i < 80; i++) { if (await fn()) return
         }
         if (allowed) {
           await page.evaluate(() => window.qaPermission('denied'));
-          if (registered) { await until(() => state.orders.at(-1)?.currentLocation.lat === home.lat); assert.deepEqual(state.orders.at(-1).returnLocation, home); }
+          if (registered) { await page.getByRole('button', { name: '경로최적화', exact: true }).click(); await until(() => state.orders.at(-1)?.currentLocation.lat === home.lat); assert.deepEqual(state.orders.at(-1).returnLocation, home); }
           else {
             await noRoute(); const count = state.orders.length;
             state.hold = true; await page.evaluate(() => window.qaPermission('granted'));
+            await page.getByRole('button', { name: '도보 이동', exact: true }).click();
+            await page.getByRole('button', { name: '경로최적화', exact: true }).click();
             await until(() => state.pending.length === 1); await page.evaluate(() => window.qaPermission('denied')); await noRoute();
             await state.pending.shift()(); await pause(200); await noRoute(); assert.equal(state.orders.length, count + 1);
             await page.evaluate(() => window.qaPermission('granted')); await page.getByLabel('예상 거리', { exact: true }).waitFor(); assert.equal(await page.getByLabel('방문 순서 추천 안내', { exact: true }).count(), 0);

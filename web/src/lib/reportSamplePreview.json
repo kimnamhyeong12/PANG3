@@ -1,6 +1,6 @@
 {
   "source": "/samples/pinwork-report.hwpx",
-  "sha256": "588cb232c5819e07d34f75b1dc0c7843a4bbc469166488c7025fbc2b82db65e3",
+  "sha256": "d8ab456ceba52ab69ca5862bcd34b691d92408c9fefe21a509eb79a03f9408b8",
   "renderer": "rhwp-python 0.8.1 (MIT)",
   "pages": [
     {

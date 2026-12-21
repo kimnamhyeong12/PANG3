@@ -38,13 +38,14 @@ function mockChangeStream() {
 async function fixture(route) {
   const req = route.request(), u = new URL(req.url()), p = u.pathname, method = req.method(); if (!p.startsWith('/api/') || !['127.0.0.1', 'localhost'].includes(u.hostname)) return route.continue(); state.apiCalls.push({ p, method });
   const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  if (p === '/api/billing/play/status') return json({ enforced: true, state: 'SUBSCRIBED', canUseBusiness: true, groupAccess: true });
   if (p === '/api/auth/refresh') return json({ ...user, accessToken: 'local-test-only', expiresAt: '2099-01-01T00:00:00Z' });
   if (p === '/api/sync/me') return json(user);
   if (p === '/api/sync/tasks') { const ids=u.searchParams.get('ids').split(',').map(Number); return json({items:tasks.filter(t=>ids.includes(t.taskId)),removedIds:ids.filter(id=>!tasks.some(t=>t.taskId===id))}); }
   if (p === '/api/groups/user/1') return json(groups);
   if (p.includes('/api/locations/group/')) return json(tasks);
   if (p.includes('/api/sgis/boundaries')) return json({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { adm_cd: '21100510', adm_nm: '부산광역시 사하구 하단1동' }, geometry: { type: 'Polygon', coordinates: [[[128.96,35.10],[128.98,35.10],[128.98,35.12],[128.96,35.10]]] } }] });
-  if (/\/groups\/\d+\/transfers$/.test(p) && state.dashboard) return json(Array.from({ length: 16 }, (_, i) => ({ id: i, status: 'PENDING', senderName: '검증 담당자', requestedAt: day + 'T10:00:00' })));
+  if (/\/groups\/\d+\/transfers\/page$/.test(p) && state.dashboard) return json({ items: Array.from({ length: 16 }, (_, i) => ({ id: i, status: 'PENDING', senderName: '검증 담당자', requestedAt: day + 'T10:00:00' })), hasMore: false });
   if (p === '/api/public-data/categories') { if (state.failCategories-- > 0) return json({ message: '종류 조회 실패' }, 503); return json(categories); }
   if (p === '/api/public-data') { state.publicQueries.push(Object.fromEntries(u.searchParams)); return json({ items: [{ id: -1, detailAddress: '검증 AED', roadAddress: '부산 사하구 하단동', lat: 35.106, lng: 128.966, sido: '부산광역시', sigungu: '사하구', adminDong: '하단1동', task: '점검' }] }); }
   if (p === '/api/facility-applications' && method === 'POST') {
@@ -57,6 +58,8 @@ async function fixture(route) {
   if (/facility-applications\/\d+$/.test(p)) return json(state.applications.find(i => i.id === Number(p.split('/').at(-1))));
   if (p === '/api/locations' && method === 'POST') { const body = req.postDataJSON(); state.locationPosts.push(body); const row = { ...body, taskId: 100 + state.locationPosts.length, assigneeUserId: body.deferAssignment ? null : 1 }; tasks.push(row); return json(row); }
   if (p === '/api/locations/bulk') { const body = req.postDataJSON(); state.bulkPosts.push(body); return json({ totalCount: body.locations.length, savedCount: body.locations.length, failedCount: 0, failures: [] }); }
+  if (p === '/api/locations/daily-capacity') return json({ limit: 10, count: tasks.filter(t => t.workDate === day).length });
+  if (p === '/api/locations/schedule') { const ids = req.postDataJSON().taskIds; tasks = tasks.map(t => ids.includes(t.taskId) ? { ...t, workDate: day, scheduledDate: day } : t); return json(tasks.filter(t => ids.includes(t.taskId))); }
   if (p === '/api/locations/photos') { state.photoPosts.push(req.postData()); if (state.failPhoto-- > 0) return json({ message: '사진 전송 연결 오류' }, 503); return json({ taskId: 201 + state.photoPosts.length, progressId: 301 + state.photoPosts.length }); }
   if (/\/locations\/\d+$/.test(p) && method === 'DELETE') { tasks = tasks.filter(t => t.taskId !== Number(p.split('/').at(-1))); return json({ success: true }); }
   if (p === '/api/groups/7/projects') return json([{ projectId: 9, name: '시설물 정기 점검', status: 'ACTIVE' }]);
@@ -84,7 +87,7 @@ if (require.main === module) (async () => {
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_EXECUTABLE ? { executablePath: process.env.CHROME_EXECUTABLE } : {}) });
   const context = await browser.newContext({ viewport: { width: 1360, height: 940 }, geolocation: { latitude: 35.105, longitude: 128.965 }, permissions: ['geolocation'] });
   await context.addInitScript(mockChangeStream);
-  if (process.env.MAP_QA_LIVE_PROVIDER !== '1') await context.addInitScript(mockMaps); await context.addInitScript(() => localStorage.setItem('pang3.groupId', '7'));
+  if (process.env.MAP_QA_LIVE_PROVIDER !== '1') await context.addInitScript(mockMaps); await context.addInitScript(() => localStorage.setItem('pang3.groupId.1', '7'));
   await context.route('**/api/**', fixture);
   const page = await context.newPage(), errors = [], checks = []; page.setDefaultTimeout(12000);
   page.on('console', m => { if (m.type() === 'error') console.log('BROWSER', m.text()); }); page.on('requestfailed', r => console.log('NETWORK', new URL(r.url()).pathname, r.failure()?.errorText));
@@ -193,13 +196,15 @@ if (require.main === module) (async () => {
     await close('공공시설물 등록 신청'); await page.getByRole('button', { name: '공공시설물 조회 닫기' }).click(); await page.getByRole('button', { name: '메뉴', exact: true }).click(); await page.getByRole('button', { name: '메뉴 닫기', exact: true }).click({ position: { x: 350, y: 150 } });
     await page.getByRole('button', { name: '업무공간 선택', exact: true }).click(); await page.locator('.group-switcher-menu').getByRole('button', { name: '내 개인 업무', exact: true }).click(); await menu('프로젝트'); await dialog('프로젝트').getByText('팀 그룹을 선택하면 프로젝트를 사용할 수 있습니다.').waitFor(); await close('프로젝트'); assert.equal(await page.getByRole('button', { name: '작성 이어하기', exact: true }).count(), 0); ok('모바일 메뉴·개인 업무공간 프로젝트 안내·업무공간 전환 초기화');
     const denied = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-    await denied.addInitScript(mockChangeStream); await denied.addInitScript(mockMaps); await denied.addInitScript(() => { localStorage.setItem('pang3.groupId', '7'); navigator.permissions.query = async () => ({ state: 'denied' }); navigator.geolocation.watchPosition = () => { throw Error('PC GPS must not be required'); }; }); await denied.route('**/api/**', fixture);
+    await denied.addInitScript(mockChangeStream); await denied.addInitScript(mockMaps); await denied.addInitScript(() => { localStorage.setItem('pang3.groupId.1', '7'); navigator.permissions.query = async () => ({ state: 'denied' }); navigator.geolocation.watchPosition = () => { throw Error('PC GPS must not be required'); }; }); await denied.route('**/api/**', fixture);
     const previewCallsBeforeDenied = state.routeSegments.length; const pc = await denied.newPage(); pc.on('pageerror', e => errors.push(e.message)); await pc.goto(process.env.MAP_QA_URL || 'http://127.0.0.1:5176/map'); await pc.locator('.app-map-visit>button:first-child').filter({ hasText: '오늘 점검 방문지' }).click(); await pc.getByRole('button', { name: '길안내 시작', exact: true }).click(); await pc.getByRole('dialog', { name: '휴대폰 앱 연동', exact: true }).getByText('휴대폰 앱을 켠 다음 안내받으세요.', { exact: true }).waitFor(); assert(state.routeSegments.length > previewCallsBeforeDenied); assert.equal(state.routeSegments.at(-1).start.lat, user.workplaceLat); await denied.close(); ok('위치 거부 시 근무지 출발 경로·휴대폰 연결 가능');
     state.dashboard = true;
     tasks = Array.from({ length: 100 }, (_, i) => ({ ...tasks[0], taskId: 1000 + i, detailAddress: `방문지 ${i}`, assigneeName: '검증 담당자' }));
     await page.setViewportSize({ width: 1360, height: 940 });
     await page.goto(new URL('/map', page.url()).href);
-    await page.locator('.app-map-visit').nth(99).waitFor({ state: 'attached' });
+    await page.locator('.app-map-visit').nth(9).waitFor({ state: 'attached' });
+    assert.equal(await page.locator('.app-map-visit').count(), 10);
+    await page.getByRole('button', { name: '미처리 업무 90건', exact: true }).waitFor();
     assert.equal(await page.locator('.app-registration-fab,.app-map-top').count(), 0);
     assert.equal(await page.getByLabel('업무공간 선택', { exact: true }).count(), 1);
     for (const label of ['지도 선택','공공시설물','프로젝트','엑셀 등록','사진 등록','근무지']) assert(await page.locator('.app-map-sidebar').getByRole('button', { name: label, exact: true }).isVisible());

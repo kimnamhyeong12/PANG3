@@ -56,6 +56,7 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm run build
           for test in scripts/*-test.mjs; do node "$test"; done
+          python3 scripts/check-hwpx-sample.py
       - name: Client security checks
         run: node tools/design-verification/client-hardening-test.mjs
       - name: Browser navigation checks
