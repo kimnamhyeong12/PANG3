@@ -6,12 +6,12 @@ const groups = [
   { id: 'service', label: '서비스 소개', href: '#features', items: [
     { label: '방문지 관리', href: '#feature-register' }, { label: '경로최적화·길 안내', href: '#feature-route' },
     { label: '현장 기록', href: '#feature-record' }, { label: '보고서 관리', href: '#feature-report' },
-    { label: '그룹·업무 이관', href: '#usage-guide', guide: 4 },
+    { label: '그룹·업무 이관', href: '#usage-guide', guide: 3 },
   ] },
   { id: 'guide', label: '사용 가이드', href: '#usage-guide', items: [
-    { label: '처음 시작하기', href: '#usage-guide', guide: 0 }, { label: '방문지 등록·사진·엑셀 가져오기', href: '#usage-guide', guide: 1 },
-    { label: '경로최적화와 길 안내', href: '#usage-guide', guide: 2 }, { label: '작업 사진과 메모', href: '#usage-guide', guide: 3 },
-    { label: '그룹 초대와 보고서 만들기', href: '#usage-guide', guide: 4 },
+    { label: '방문지 등록·사진·엑셀 가져오기', href: '#usage-guide', guide: 0 },
+    { label: '경로최적화와 길 안내', href: '#usage-guide', guide: 1 }, { label: '작업 사진과 메모', href: '#usage-guide', guide: 2 },
+    { label: '그룹 초대와 보고서 만들기', href: '#usage-guide', guide: 3 },
   ] },
   { id: 'report', label: '보고서 샘플', href: '#report-sample', items: [
     { label: '보고서 미리보기', href: '#report-sample' },

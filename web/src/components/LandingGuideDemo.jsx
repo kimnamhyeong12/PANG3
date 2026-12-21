@@ -36,5 +36,5 @@ export default function LandingGuideDemo({ view, number }) {
   } else {
     body = <div className="pgd-panel"><div className="pgd-row"><h4>현장팀</h4>{action('그룹 관리', view === 'group-manage')}</div><div className="pgd-row"><h4>팀원 관리</h4>{action('팀원 초대', view === 'group-invite')}</div>{['김현장', '박담당', '이담당'].map((name, i) => <div className="pgd-row" key={name}><span>{name}</span><span>{i ? '팀원' : '그룹장'}</span></div>)}</div>;
   }
-  return <div className="pgd" data-view={view} role="img" aria-label="실제 화면 코드를 바탕으로 구성한 사용 예시"><div className="pgd-bar"><span><IconLogo size={16}/>핀워크</span><small>사용 가이드 · 예제 화면</small></div>{body}</div>;
+  return <div className="pgd" data-view={view} role="img" aria-label="실제 화면 코드를 바탕으로 구성한 사용 예시"><div className="pgd-bar"><span><IconLogo size={16}/>핀워크</span></div>{body}</div>;
 }

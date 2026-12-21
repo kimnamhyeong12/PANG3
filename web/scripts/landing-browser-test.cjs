@@ -48,6 +48,9 @@ fs.mkdirSync(out, { recursive: true });
     }
     await page.setViewportSize({ width: 1440, height: 1050 });
     const panel = page.locator('#pw-guide-panel');
+    assert.equal(await page.getByRole('tab', { name: '처음 시작하기', exact: true }).count(), 0);
+    assert.equal(await page.getByRole('link', { name: '처음 시작하기', exact: true }).count(), 0);
+    assert.equal(await page.getByRole('tablist', { name: '사용 가이드 항목' }).getByRole('tab').count(), 4);
     for (let i = 0; i < topics.length; i++) {
       await page.getByRole('tablist', { name: '사용 가이드 항목' }).getByRole('tab').nth(i).click();
       for (const flow of topics[i].flows) {
@@ -56,6 +59,8 @@ fs.mkdirSync(out, { recursive: true });
           await panel.locator('.pw-guide-step-list button').nth(step).click();
           assert.equal(await panel.locator('.pgd').getAttribute('data-view'), flow.steps[step].view);
           assert.ok(await panel.locator('.pgd-target').count() > 0, flow.steps[step].view);
+          assert.equal(await panel.locator('.pgd-bar small').count(), 0);
+          assert.equal(await panel.getByText('사용 가이드 · 예제 화면', { exact: true }).count(), 0);
           assert.equal(await panel.locator('img').count(), 0, 'guide is rendered from code');
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         }
@@ -68,6 +73,9 @@ fs.mkdirSync(out, { recursive: true });
     assert.equal(await zoom.locator('img').count(), 0);
     await page.keyboard.press('Escape');
     assert.equal(await zoom.isVisible(), false);
+    await page.getByRole('button', { name: '사용 가이드 하위 메뉴', exact: true }).click();
+    await page.getByRole('link', { name: '그룹 초대와 보고서 만들기', exact: true }).click();
+    assert.equal(await page.getByRole('tab', { name: '그룹·보고서', exact: true }).getAttribute('aria-selected'), 'true');
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('link', { name: 'HWPX 샘플 다운로드', exact: true }).click();
     const download = await downloadPromise;
