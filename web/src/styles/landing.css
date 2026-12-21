@@ -1,4 +1,4 @@
-.pw-landing{--pw-ink:#122b50;--pw-blue:#2764e7;--pw-soft:#657185;background:#fff;color:var(--pw-ink);overflow:clip;font-family:'Noto Sans KR',sans-serif}
+.pw-landing{--pw-ink:#122b50;--pw-blue:#2764e7;--pw-soft:#657185;background:#fff;color:var(--pw-ink);overflow:clip;font-family:'Pretendard',sans-serif}
 .pw-landing .pw-container{width:min(1180px,calc(100% - 80px));margin-inline:auto}
 .pw-landing h1,.pw-landing h2,.pw-landing h3,.pw-landing h4,.pw-landing p{margin:0;word-break:keep-all}
 .pw-landing a:focus-visible{outline:3px solid #2764e7;outline-offset:5px}

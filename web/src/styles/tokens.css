@@ -39,13 +39,14 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+  font-family: 'Pretendard', system-ui, -apple-system, sans-serif;
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
 }
 
 button,
 input,
+textarea,
 select {
   font: inherit;
   color: inherit;

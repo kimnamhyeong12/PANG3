@@ -99,7 +99,7 @@ const topics = [
         return {html,css,width,height,sourceClass:source.className};
       }, name);
       fs.writeFileSync(path.join(out,'ui.css'),snapshot.css+'\n@font-face{font-family:PinworkIonicons;src:url(/guide-ui/Ionicons.ttf) format("truetype");font-weight:normal;font-style:normal;}');
-      const typography=fs.readFileSync(path.join(root,'web/index.html'),'utf8').match(/<link\s+href="https:\/\/fonts\.googleapis\.com[^"]+"[^>]*>/)?.[0] || '';
+      const typography='<link rel="stylesheet" href="/fonts/pretendard/pretendard.css">';
       const html='<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'self\' \'unsafe-inline\' https://fonts.googleapis.com; font-src \'self\' data: https://fonts.gstatic.com; img-src \'self\' data:;">'+typography+'<link rel="stylesheet" href="/guide-ui/ui.css"><style>html,body{margin:0!important;padding:0!important;width:100%;height:auto;min-height:0;overflow:hidden;background:transparent;}body{pointer-events:none;}*{animation:none!important;transition:none!important;}</style></head><body><div inert>'+snapshot.html+'</div></body></html>';
       fs.writeFileSync(path.join(out,name+'.html'),html);
       topics[topic].flows.find(f=>f.id===flow).steps.push({title,description,view:name,document:'/guide-ui/'+name+'.html',width:snapshot.width,height:snapshot.height,sourceClass:snapshot.sourceClass});
