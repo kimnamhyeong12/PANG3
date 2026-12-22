@@ -727,7 +727,7 @@ function AppContent({ onShowGuide }) {
   const syncHandlers = useRef(null);
   syncHandlers.current = { refreshCurrentWorkspace, refreshAvailableGroups, selectActiveGroup, activeGroup, user };
   useEffect(() => {
-    if (!user?.userId) return;
+    if (!user?.userId || !workspaceReady) return;
     let active = true;
     const off = liveSync.subscribe(event => {
       const topics = event.topics || [], handlers = syncHandlers.current;
@@ -754,7 +754,7 @@ function AppContent({ onShowGuide }) {
     });
     liveSync.start(); if (AppState.currentState !== 'active') liveSync.pause();
     return () => { active = false; off(); subscription.remove(); liveSync.stop(); };
-  }, [user?.userId]);
+  }, [user?.userId, workspaceReady]);
 
   // The web queues only an authenticated user's own destination. The app resolves
   // the workspace and starts the existing SDK flow after its location is ready.
