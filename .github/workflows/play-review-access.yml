@@ -1,0 +1,73 @@
+name: Apply approved expiring Play review access
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/play-review-access.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: production-main
+  cancel-in-progress: false
+
+jobs:
+  apply-review-access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          role-to-assume: arn:aws:iam::827064972007:role/PinworkGitHubDeploy
+          role-session-name: pinwork-review-access
+          aws-region: ${{ secrets.AWS_REGION }}
+      - name: Resolve production host
+        id: host
+        run: |
+          host=$(aws ec2 describe-instances --instance-ids '${{ secrets.EC2_INSTANCE_ID }}' --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
+          echo "ip=$host" >> "$GITHUB_OUTPUT"
+      - name: Temporarily allow this runner SSH access
+        id: ingress
+        run: |
+          ip=$(curl --fail --silent https://checkip.amazonaws.com)
+          [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          rule=$(aws ec2 authorize-security-group-ingress --group-id '${{ secrets.AWS_SG_ID }}' --protocol tcp --port 22 --cidr "$ip/32" --query 'SecurityGroupRules[0].SecurityGroupRuleId' --output text)
+          echo "rule=$rule" >> "$GITHUB_OUTPUT"
+      - name: Apply only the owner-approved review account grant
+        uses: appleboy/ssh-action@2ead5e36573f08b82fbfce1504f1a4b05a647c6f
+        with:
+          host: ${{ steps.host.outputs.ip }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          command_timeout: 2m
+          script: |
+            set -eu
+            docker exec -i sahagu-db psql -U sahagu_admin -d sahagu_fieldwork -v ON_ERROR_STOP=1 -qAt <<'PINWORK_REVIEW_ACCESS_SQL'
+            BEGIN;
+            DO $review$
+            DECLARE target_user bigint;
+            BEGIN
+              IF current_timestamp >= TIMESTAMPTZ '2027-01-21T09:35:23Z' THEN
+                RAISE EXCEPTION 'The owner-approved review window has ended';
+              END IF;
+              SELECT user_id INTO STRICT target_user FROM users
+              WHERE user_id=43 AND login_id='pinwork_review_bacb5066' AND role <> 'DELETED'
+              FOR UPDATE;
+              IF EXISTS(SELECT 1 FROM subscription_access_grants WHERE user_id=target_user AND expires_at>TIMESTAMPTZ '2027-01-21T09:35:23Z') THEN
+                RAISE EXCEPTION 'An existing grant exceeds this approved window';
+              END IF;
+              INSERT INTO subscription_access_grants(user_id,expires_at,reason)
+              VALUES(target_user,TIMESTAMPTZ '2027-01-21T09:35:23Z','PLAY_REVIEW: owner-approved 30-day access on 2026-12-22')
+              ON CONFLICT(user_id) DO UPDATE SET expires_at=EXCLUDED.expires_at,reason=EXCLUDED.reason;
+            END $review$;
+            COMMIT;
+            SELECT 'PLAY_REVIEW_APPLIED expires_at=2027-01-21T09:35:23Z'
+            WHERE EXISTS(SELECT 1 FROM subscription_access_grants WHERE user_id=43 AND expires_at=TIMESTAMPTZ '2027-01-21T09:35:23Z');
+            PINWORK_REVIEW_ACCESS_SQL
+      - name: Remove temporary SSH access
+        if: always() && steps.ingress.outputs.rule != ''
+        run: aws ec2 revoke-security-group-ingress --group-id '${{ secrets.AWS_SG_ID }}' --security-group-rule-ids '${{ steps.ingress.outputs.rule }}'
