@@ -399,7 +399,7 @@ export async function showRouteNotification({
         ? Number(remainingCount)
         : 0;
 
-    if (showNativeRouteNotification('📍 외근도우미 · 경로 안내 중',
+    if (showNativeRouteNotification('📍 핀워크 · 경로 안내 중',
       `${safeFrom} → ${safeTo}\n예상 ${safeDuration} · ${safeDistance}\n남은 방문지 ${count}곳`)) return true;
     if (!granted) return false;
 
@@ -416,7 +416,7 @@ export async function showRouteNotification({
       identifier: ROUTE_NOTIFICATION_ID,
 
       content: {
-        title: '📍 외근도우미 · 경로 안내 중',
+        title: '📍 핀워크 · 경로 안내 중',
         body:
           `${safeFrom} → ${safeTo}\n` +
           `예상 ${safeDuration} · ${safeDistance}\n` +
