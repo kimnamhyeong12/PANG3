@@ -8,7 +8,7 @@ import { apiFetch } from '../utils/auth';
 import { subscribeSubscriptionRequired } from '../utils/subscriptionAccess';
 
 // Dismissal records only that the introduction was seen; it never grants paid access.
-export default function SubscriptionIntroHost({ userId, children, accountControls = false, onOpenSettings }) {
+export default function SubscriptionIntroHost({ userId, children, accountControls = false, onOpenSettings, onAccessBlocked }) {
   const account = userId == null ? null : String(userId);
   const [checked, setChecked] = useState({ account:null, seen:true });
   const [replay, setReplay] = useState(false);
@@ -42,6 +42,9 @@ export default function SubscriptionIntroHost({ userId, children, accountControl
     setChecked({ account, seen:true }); setReplay(false);
   }, [account]);
   const open = useCallback(() => setReplay(true), []);
+  useEffect(() => {
+    if (account !== null && access?.account === account && access.enforced && !access.canUseBusiness) onAccessBlocked?.();
+  }, [account, access?.account, access?.enforced, access?.canUseBusiness, onAccessBlocked]);
   if (account !== null && !accountControls && (accessError || !ready || access?.account!==account)) return <View style={styles.loading}>
     {accessError ? <><Text>이용 상태를 확인하지 못했어요.</Text><TouchableOpacity onPress={refresh}><Text>다시 확인</Text></TouchableOpacity><TouchableOpacity onPress={onOpenSettings}><Text>계정·고객센터</Text></TouchableOpacity></>
       : <ActivityIndicator color={colors.primary} accessibilityLabel="앱을 준비하고 있어요" />}

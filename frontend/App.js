@@ -930,6 +930,12 @@ function AppContent({ onShowGuide }) {
     refreshGroupAssignments();
   }, [refreshGroupAssignments]);
 
+  const stopGuidanceForAccess = useCallback(() => {
+    endRouteSession();
+    void stopRouteNotification();
+    setIsGuiding(false);
+    setTeamIsGuiding(false);
+  }, []);
   const resetLoggedOut = () => {
     setPendingSocialUser(null);
     if (currentRouteRef.current?.isGuiding || teamSessionRef.current?.isGuiding) endRouteSession();
@@ -1091,7 +1097,7 @@ function AppContent({ onShowGuide }) {
     <CustomAlertHost />
   </SafeAreaView></SafeAreaProvider>;
   return (
-    <SubscriptionIntroHost userId={user?.userId} accountControls={screen === 'settings'} onOpenSettings={() => setScreen('settings')}>{onShowSubscription => (
+    <SubscriptionIntroHost userId={user?.userId} accountControls={screen === 'settings'} onOpenSettings={() => setScreen('settings')} onAccessBlocked={stopGuidanceForAccess}>{onShowSubscription => (
     <SafeAreaProvider>
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View

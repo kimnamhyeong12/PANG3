@@ -77,16 +77,18 @@ async function settle(){for(let i=0;i<12;i++)await Promise.resolve();}
   offerProps.userId=102;offers.render();await settle();offers.render();assert.ok(offers.one('Subscription'),'another account gets its own subscription notice');
   offerProps.userId=null;offers.render();assert.ok(offers.one('App'));assert.equal(offers.one('Subscription'),undefined);
   offerProps.userId=103;offers.render();offerProps.userId=101;offers.render();await settle();offers.render();assert.equal(offers.one('Subscription'),undefined,'stale account checks cannot open another account notice');
-  let settingsOpened=0; offerProps.onOpenSettings=()=>settingsOpened++;
+  let settingsOpened=0, blocked=0; offerProps.onOpenSettings=()=>settingsOpened++; offerProps.onAccessBlocked=()=>blocked++;
   accessResult={enforced:true,state:'EXPIRED',canUseBusiness:false,groupAccess:false};
   offerProps.userId=104;offers.render();await settle();offers.render();
   assert.ok(offers.one('Subscription')); assert.equal(offers.one('App'),undefined,'expired trial cannot display business data');
+  assert.equal(blocked,1,'confirmed access loss must stop background guidance even while the paywall hides the map');
   offers.one('Subscription').props.onClose();offers.render();
   assert.equal(settingsOpened,1);assert.equal(offers.one('App'),undefined,'closing a paywall never unlocks an expired trial');
   offerProps.accountControls=true;offers.render();assert.ok(offers.one('App'),'account deletion and support remain accessible');
   offerProps.accountControls=false;offers.render();
   accessResult={enforced:true,state:'SUBSCRIBED',canUseBusiness:true,groupAccess:true};
   offers.one('Subscription').props.onVerified();await settle();offers.render();assert.ok(offers.one('App'),'verified purchase refreshes the server entitlement');
+  assert.equal(blocked,1,'a valid subscription must not stop guidance');
   offerProps.accountControls=true;offers.render();offers.one('App').props.open();offers.render();
   offers.one('Subscription').props.onVerified();await settle();offers.render();
   assert.ok(offers.one('Subscription'),'opening subscription settings must remain visible after automatic restore');
@@ -94,6 +96,7 @@ async function settle(){for(let i=0;i<12;i++)await Promise.resolve();}
   offerProps.accountControls=false;offers.render();
   accessUnavailable=true;offerProps.userId=105;offers.render();await settle();offers.render();
   assert.equal(offers.one('App'),undefined,'a failed status request cannot silently grant access');
+  assert.equal(blocked,1,'a status outage alone is not confirmed entitlement loss');
   offerProps.accountControls=true;offers.render();assert.ok(offers.one('App'),'support remains reachable during a status outage');
   offers.cleanup();
   let closes=0,back,restores=0;
