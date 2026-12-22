@@ -70,7 +70,10 @@ public class SubscriptionAccessService {
                     (r,n) -> new Receipt(r.getString(1),r.getTimestamp(2).toInstant(),r.getTimestamp(3).toInstant(),r.getBoolean(4)),userId);
             boolean active=false;
             for(var receipt:receipts) {
-                if (receipt.verifiedAt().plus(Duration.ofMinutes(5)).isAfter(now)) {
+                boolean fresh=receipt.verifiedAt().plus(Duration.ofMinutes(5)).isAfter(now);
+                // A period ending may be a renewal. Do not deny access until the cache TTL runs out.
+                boolean activePeriodEnded=receipt.active() && !receipt.expiresAt().isAfter(now);
+                if (fresh && !activePeriodEnded) {
                     active |= receipt.active() && receipt.expiresAt().isAfter(now);
                 } else {
                     // HTTP admission refreshes before business transactions acquire account/task locks.

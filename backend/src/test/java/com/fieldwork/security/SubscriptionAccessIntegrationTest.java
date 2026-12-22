@@ -121,6 +121,29 @@ class SubscriptionAccessIntegrationTest {
         when(play.verify(id,"app-web-receipt")).thenReturn(receipt(false,Instant.now().minusSeconds(1)));
         mvc.perform(get("/api/locations").param("userId",Long.toString(id)).header("Authorization",webBearer)).andExpect(status().isPaymentRequired());
     }
+    @Test void cachedActiveReceiptRefreshesAtExpiryBeforeFiveMinuteCacheEnds() {
+        long id=user().getUserId();
+        sql.update("update users set registered_at=? where user_id=?",Timestamp.from(Instant.now().minus(Duration.ofDays(8))),id);
+        when(play.verify(id,"renewal-receipt")).thenReturn(receipt(true,Instant.now().plusSeconds(60)));
+        access.verifyAndStore(id,"renewal-receipt");
+        sql.update("update play_receipts set verified_at=?,expires_at=? where user_id=?",
+                Timestamp.from(Instant.now().minusSeconds(60)),Timestamp.from(Instant.now().minusSeconds(1)),id);
+        when(play.verify(id,"renewal-receipt")).thenReturn(receipt(true,Instant.now().plusSeconds(300)));
+        assertEquals("SUBSCRIBED",access.status(id).state(),"A renewed subscription must not be denied while the old cache TTL remains");
+        verify(play,times(2)).verify(id,"renewal-receipt");
+    }
+    @Test void cachedExpiryStillDeniesAccessWhenGoogleConfirmsExpiration() {
+        long id=user().getUserId();
+        sql.update("update users set registered_at=? where user_id=?",Timestamp.from(Instant.now().minus(Duration.ofDays(8))),id);
+        when(play.verify(id,"expired-period-receipt")).thenReturn(receipt(true,Instant.now().plusSeconds(60)));
+        access.verifyAndStore(id,"expired-period-receipt");
+        sql.update("update play_receipts set verified_at=?,expires_at=? where user_id=?",
+                Timestamp.from(Instant.now().minusSeconds(60)),Timestamp.from(Instant.now().minusSeconds(1)),id);
+        when(play.verify(id,"expired-period-receipt")).thenReturn(receipt(false,Instant.now().minusSeconds(1)));
+        assertEquals("EXPIRED",access.status(id).state());
+        assertFalse(access.status(id).canUseBusiness());
+        verify(play,times(2)).verify(id,"expired-period-receipt");
+    }
     @Test void grantsExpireAndDoNotChangeAccountRole() {
         User user=user(); long id=user.getUserId();
         sql.update("insert into subscription_access_grants(user_id,expires_at,reason) values(?,?,?)",id,Timestamp.from(Instant.now().plusSeconds(60)),"review fixture");

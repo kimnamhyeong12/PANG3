@@ -87,6 +87,11 @@ async function settle(){for(let i=0;i<12;i++)await Promise.resolve();}
   offerProps.accountControls=false;offers.render();
   accessResult={enforced:true,state:'SUBSCRIBED',canUseBusiness:true,groupAccess:true};
   offers.one('Subscription').props.onVerified();await settle();offers.render();assert.ok(offers.one('App'),'verified purchase refreshes the server entitlement');
+  offerProps.accountControls=true;offers.render();offers.one('App').props.open();offers.render();
+  offers.one('Subscription').props.onVerified();await settle();offers.render();
+  assert.ok(offers.one('Subscription'),'opening subscription settings must remain visible after automatic restore');
+  offers.one('Subscription').props.onClose();offers.render();assert.ok(offers.one('App'));
+  offerProps.accountControls=false;offers.render();
   accessUnavailable=true;offerProps.userId=105;offers.render();await settle();offers.render();
   assert.equal(offers.one('App'),undefined,'a failed status request cannot silently grant access');
   offerProps.accountControls=true;offers.render();assert.ok(offers.one('App'),'support remains reachable during a status outage');

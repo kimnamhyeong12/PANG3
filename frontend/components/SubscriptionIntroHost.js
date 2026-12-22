@@ -48,7 +48,7 @@ export default function SubscriptionIntroHost({ userId, children, accountControl
   </View>;
   const locked=access?.enforced && !access.canUseBusiness;
   if (account !== null && (replay || (!accountControls && (!checked.seen || locked)))) return <SubscriptionScreen key={account}
-    access={access} onVerified={() => { close(); void refresh(); }}
+    access={access} onVerified={() => { if (!accountControls) close(); void refresh(); }}
     onClose={locked ? () => { setReplay(false); onOpenSettings?.(); } : close} />;
   return children(open);
 }
