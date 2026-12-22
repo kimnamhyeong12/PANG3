@@ -11,7 +11,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: production-main
+  group: production-review-access
   cancel-in-progress: false
 
 jobs:
@@ -46,7 +46,7 @@ jobs:
           command_timeout: 2m
           script: |
             set -eu
-            docker exec -i sahagu-db psql -U sahagu_admin -d sahagu_fieldwork -v ON_ERROR_STOP=1 -qAt <<'PINWORK_REVIEW_ACCESS_SQL'
+            sudo -n docker exec -i sahagu-db psql -U sahagu_admin -d sahagu_fieldwork -v ON_ERROR_STOP=1 -qAt <<'PINWORK_REVIEW_ACCESS_SQL'
             BEGIN;
             DO $review$
             DECLARE target_user bigint;
