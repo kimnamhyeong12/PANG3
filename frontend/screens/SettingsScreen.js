@@ -38,7 +38,7 @@ export default function SettingsScreen({ user, onBack, onUpdatedUser, onLogout, 
   const toggleNotifications = async value => {
     if (notificationBusy) return; setNotificationBusy(true);
     try {
-      if (value && !await requestNotificationPermission()) { showAlert('알림 권한', '휴대폰 설정에서 알림을 허용해 주세요.', [{ text: '닫기' }, { text: '설정 열기', onPress: () => Linking.openSettings() }]); return; }
+      if (value && !(await requestNotificationPermission()).success) { showAlert('알림 권한', '휴대폰 설정에서 알림을 허용해 주세요.', [{ text: '닫기' }, { text: '설정 열기', onPress: () => Linking.openSettings() }]); return; }
       await setTaskNotificationPreference(user.userId, value); setEnabled(value);
     } catch (error) { showAlert('알림 설정 실패', '다시 시도해 주세요.'); } finally { setNotificationBusy(false); }
   };
