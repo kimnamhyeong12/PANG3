@@ -6,14 +6,16 @@ const compile = file => babel.transformFileSync(file, { configFile:false, babelr
   [require.resolve('../node_modules/@babel/plugin-transform-react-jsx'), { runtime:'classic' }],
   require.resolve('../node_modules/@babel/plugin-transform-modules-commonjs'),
 ] }).code;
-function load(file, dependencies) {
+function load(file, dependencies, timers = { setInterval, clearInterval }) {
   const module = { exports:{} };
-  new Function('require','module','exports',compile(path.resolve(__dirname,'..',file)))(name => {
+  new Function('require','module','exports','setInterval','clearInterval',compile(path.resolve(__dirname,'..',file)))(name => {
     assert.ok(name in dependencies, `Missing mock ${name}`);return dependencies[name];
-  },module,module.exports);
+  },module,module.exports,timers.setInterval,timers.clearInterval);
   return module.exports;
 }
 function hooks(file, extra, props) {
+  const intervals = new Set(), appState = { currentState:'active', addEventListener:()=>({remove(){}}) };
+  const timers = { setInterval(fn,ms){const timer={fn,ms};intervals.add(timer);return timer;}, clearInterval(timer){intervals.delete(timer);} };
   const slots = [];let cursor = 0, effects = [], tree;
   const depsEqual = (a,b) => a && b && a.length===b.length && a.every((value,index)=>Object.is(value,b[index]));
   const react = {
@@ -26,11 +28,11 @@ function hooks(file, extra, props) {
   };
   const module = load(file,{react,'react-native':{
     ...Object.fromEntries(['ActivityIndicator','Modal','ScrollView','StatusBar','Text','TouchableOpacity','View'].map(name=>[name,name])),
-    StyleSheet:nativeStyleSheet,AccessibilityInfo:{isReduceMotionEnabled:async()=>true},AppState:{addEventListener:()=>({remove(){}})},
-  },'../constants/design':{colors:{}},...extra});
+    StyleSheet:nativeStyleSheet,AccessibilityInfo:{isReduceMotionEnabled:async()=>true},AppState:appState,
+  },'../constants/design':{colors:{}},...extra},timers);
   const render=()=>{cursor=0;tree=module.default(props);const pending=effects;effects=[];pending.forEach(effect=>effect());};
   const nodes=node=>!node||typeof node!=='object'?[]:[node,...(node.props?.children||[]).flat(Infinity).flatMap(child=>nodes(child))];
-  render();return {render,nodes:()=>nodes(tree),one:type=>nodes(tree).find(node=>node.type===type),cleanup:()=>slots.forEach(slot=>slot?.cleanup?.())};
+  render();return {render,appState,tickIntervals:()=>[...intervals].forEach(timer=>timer.fn()),intervals,nodes:()=>nodes(tree),one:type=>nodes(tree).find(node=>node.type===type),cleanup:()=>slots.forEach(slot=>slot?.cleanup?.())};
 }
 async function settle(){for(let i=0;i<12;i++)await Promise.resolve();}
 (async()=>{
@@ -101,7 +103,15 @@ async function settle(){for(let i=0;i<12;i++)await Promise.resolve();}
   assert.equal(offers.one('App'),undefined,'a failed status request cannot silently grant access');
   assert.equal(blocked,1,'a status outage alone is not confirmed entitlement loss');
   offerProps.accountControls=true;offers.render();assert.ok(offers.one('App'),'support remains reachable during a status outage');
-  offers.cleanup();
+  accessUnavailable=false;accessResult={enforced:true,state:'SUBSCRIBED',canUseBusiness:true,groupAccess:true};
+  offerProps.userId=106;offerProps.accountControls=false;saved.set(offerModule.subscriptionNoticeKey(106),'seen');
+  offers.render();await settle();offers.render();assert.ok(offers.one('App'));
+  accessResult={enforced:true,state:'EXPIRED',canUseBusiness:false,groupAccess:false};
+  offers.appState.currentState='background';offers.tickIntervals();await settle();offers.render();assert.ok(offers.one('App'),'background polling must pause');
+  offers.appState.currentState='active';offers.tickIntervals();await settle();offers.render();
+  assert.ok(offers.one('Subscription'),'expiry must be detected while the app stays active without a resume or business request');
+  assert.equal(blocked,2,'active expiry must stop guidance');
+  offers.cleanup();assert.equal(offers.intervals.size,0,'access polling must be removed on unmount');
   let closes=0,back,restores=0;
   const screen=hooks('screens/SubscriptionScreen.js',{
     'react-native-safe-area-context':{SafeAreaProvider:'SafeAreaProvider',SafeAreaView:'SafeAreaView'},

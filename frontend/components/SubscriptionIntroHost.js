@@ -27,7 +27,12 @@ export default function SubscriptionIntroHost({ userId, children, accountControl
   useEffect(() => {
     setAccess(null); setAccessError(false); void refresh();
     const listener=AppState.addEventListener('change',state => { if(state==='active') void refresh(); });
-    return () => { listener.remove(); };
+    // Guidance can remain on screen for hours without another protected API request.
+    // Recheck server-owned access while visible; a resume also refreshes immediately.
+    const timer = account === null ? null : setInterval(() => {
+      if (AppState.currentState === 'active') void refresh();
+    }, 60_000);
+    return () => { listener.remove(); if (timer !== null) clearInterval(timer); };
   },[refresh]);
   useEffect(() => subscribeSubscriptionRequired(() => {
     if (!accountControls) setReplay(true);
