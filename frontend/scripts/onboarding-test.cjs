@@ -59,11 +59,11 @@ async function settle(){for(let i=0;i<12;i++)await Promise.resolve();}
   assert.equal(await storageModule.hasSeenWelcome({getItem:async key=>key==='pinwork:onboarding:v1'?'seen':null}),true);
   assert.equal(await storageModule.hasSeenWelcome({getAllKeys:async()=>['pinwork:onboarding:v2:user:99'],getItem:async key=>key==='pinwork:onboarding:v2:user:99'?'seen':null}),true,'old account-based completion migrates without replay');
   const offerModule=load('utils/subscriptionOffer.js',{});
-  let accessResult={enforced:false,canUseBusiness:true,groupAccess:true}, accessUnavailable=false;
+  let accessResult={enforced:false,canUseBusiness:true,groupAccess:true}, accessUnavailable=false, subscriptionRequired;
   const offerProps={userId:null,children:open=>({type:'App',props:{open}})};
   const offers=hooks('components/SubscriptionIntroHost.js',{'@react-native-async-storage/async-storage':storage,
     '../utils/auth':{apiFetch:async()=>({ok:!accessUnavailable,json:async()=>accessResult})},
-    '../utils/subscriptionAccess':{subscribeSubscriptionRequired:()=>()=>{}},
+    '../utils/subscriptionAccess':{subscribeSubscriptionRequired:listener=>{subscriptionRequired=listener;return ()=>{};}},
     '../screens/SubscriptionScreen':{default:'Subscription',__esModule:true},'../utils/subscriptionOffer':offerModule},offerProps);
   await settle();offers.render();assert.ok(offers.one('App'));assert.equal(offers.one('Subscription'),undefined);
   offerProps.userId=101;offers.render();assert.equal(offers.one('App'),undefined,'no map or feature guide may flash while checking the notice');
@@ -85,6 +85,9 @@ async function settle(){for(let i=0;i<12;i++)await Promise.resolve();}
   offers.one('Subscription').props.onClose();offers.render();
   assert.equal(settingsOpened,1);assert.equal(offers.one('App'),undefined,'closing a paywall never unlocks an expired trial');
   offerProps.accountControls=true;offers.render();assert.ok(offers.one('App'),'account deletion and support remain accessible');
+  subscriptionRequired();await settle();offers.render();assert.ok(offers.one('App'),'background business 402 must not cover account controls');
+  offers.one('App').props.open();offers.render();assert.ok(offers.one('Subscription'),'account controls can explicitly open subscription management');
+  offers.one('Subscription').props.onClose();offers.render();assert.ok(offers.one('App'));
   offerProps.accountControls=false;offers.render();
   accessResult={enforced:true,state:'SUBSCRIBED',canUseBusiness:true,groupAccess:true};
   offers.one('Subscription').props.onVerified();await settle();offers.render();assert.ok(offers.one('App'),'verified purchase refreshes the server entitlement');

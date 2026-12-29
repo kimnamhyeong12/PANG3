@@ -26,10 +26,13 @@ export default function SubscriptionIntroHost({ userId, children, accountControl
   },[account]);
   useEffect(() => {
     setAccess(null); setAccessError(false); void refresh();
-    const unsubscribe=subscribeSubscriptionRequired(() => { setReplay(true); void refresh(); });
     const listener=AppState.addEventListener('change',state => { if(state==='active') void refresh(); });
-    return () => { unsubscribe(); listener.remove(); };
+    return () => { listener.remove(); };
   },[refresh]);
+  useEffect(() => subscribeSubscriptionRequired(() => {
+    if (!accountControls) setReplay(true);
+    void refresh();
+  }), [refresh, accountControls]);
   const ready = checked.account === account;
   useEffect(() => {
     let active = true; setReplay(false);

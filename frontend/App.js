@@ -1097,7 +1097,7 @@ function AppContent({ onShowGuide }) {
     <CustomAlertHost />
   </SafeAreaView></SafeAreaProvider>;
   return (
-    <SubscriptionIntroHost userId={user?.userId} accountControls={screen === 'settings'} onOpenSettings={() => setScreen('settings')} onAccessBlocked={stopGuidanceForAccess}>{onShowSubscription => (
+    <SubscriptionIntroHost userId={user?.userId} accountControls={screen === 'settings'} onOpenSettings={() => go('settings')} onAccessBlocked={stopGuidanceForAccess}>{onShowSubscription => (
     <SafeAreaProvider>
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View
