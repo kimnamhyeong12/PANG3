@@ -17,6 +17,8 @@ const auth=pending=>({userId:1,loginId:'fixture',name:'테스트',role:'USER',so
    if(!p.startsWith('/api/'))return route.continue();
    state.calls.push(p);
    const send=(body,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
+   if(p==='/api/maps/usage/permit')return send({allowed:true,units:request.postDataJSON().units,validUntil:'2099-01-01T00:00:00Z'});
+   if(p==='/api/maps/local/geo/coord2address.json')return send({documents:[{road_address:{address_name:'부산 사하구 하단동 검증 주소'}}]});
    if(p==='/api/billing/play/status')return send({enforced:false,canUseBusiness:true,groupAccess:true});
    if(p==='/api/auth/refresh')return state.signed?send(auth(state.pending)):send({},401);
    if(p==='/api/auth/login'){state.signed=true;return send(auth(false));}
