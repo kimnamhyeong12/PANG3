@@ -24,6 +24,11 @@ public class RouteService {
 
     private final RestTemplate restTemplate;
     private final KakaoWalkingClient walkingClient = new KakaoWalkingClient();
+    @org.springframework.beans.factory.annotation.Autowired
+    void enforceQuota(ExternalApiQuotaService quota) {
+        restTemplate.setInterceptors(java.util.List.of(new ProviderQuotaInterceptor(quota)));
+        walkingClient.enforceQuota(quota);
+    }
     public RouteService() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5_000);
@@ -279,6 +284,7 @@ public class RouteService {
                 candidates.add(Map.of("priority", priority, "available", false));
                 continue;
             } catch (RuntimeException error) {
+                ExternalApiQuotaException.rethrow(error);
                 // A failed optional comparison must not discard a usable recommended route.
                 if (selected == null) throw error;
                 candidates.add(Map.of("priority", priority, "available", false));

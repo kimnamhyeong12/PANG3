@@ -1,7 +1,7 @@
 import { mapWebViewSecurity } from '../utils/webViewSecurity';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { WebView } from '../components/MeteredMapWebView';
 import { projectReportMarkerLayerSource, projectReportPinSource, projectReportPinCss } from '../utils/projectReportMarkerSource';
 import { stableMapViewportSource } from '../utils/stableMapViewport';
 import { colors } from '../constants/design';

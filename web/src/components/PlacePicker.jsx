@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { loadKakaoMaps } from '../lib/kakaoLoader.js';
+import { searchPlaces } from '../lib/placeSearch.js';
 import Modal from './Modal.jsx';
 import MapCanvas from './map/MapCanvas.jsx';
 export default function PlacePicker({
@@ -19,10 +19,7 @@ export default function PlacePicker({
     setBusy(true);
     setError('');
     try {
-      const k = await loadKakaoMaps();
-      const rows = await new Promise(resolve => new k.maps.services.Places().keywordSearch(query, (r, status) => {
-        if (status === k.maps.services.Status.OK) resolve(r);else new k.maps.services.Geocoder().addressSearch(query, addresses => resolve(addresses || []));
-      }));
+      const rows = await searchPlaces(query,{limit:15});
       if (id === seq.current) setResults(rows.map(r => ({
         label: r.place_name || r.address_name,
         address: r.road_address_name || r.road_address?.address_name || r.address_name,

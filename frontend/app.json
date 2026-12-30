@@ -3,7 +3,7 @@
     "name": "핀워크",
     "slug": "pinwork",
     "scheme": "pang3",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "icon": "./assets/pinwork/icon.png",
     "orientation": "portrait",
     "platforms": [
@@ -12,7 +12,7 @@
       "web"
     ],
     "android": {
-      "versionCode": 5,
+      "versionCode": 11,
       "adaptiveIcon": {
         "foregroundImage": "./assets/pinwork/adaptive-foreground.png",
         "backgroundColor": "#2F6FED"

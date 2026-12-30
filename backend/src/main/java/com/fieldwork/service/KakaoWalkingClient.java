@@ -23,6 +23,9 @@ public class KakaoWalkingClient {
         http.setInterceptors(java.util.List.of(new ProviderQuotaInterceptor()));
     }
     KakaoWalkingClient(RestTemplate http) { this.http = http; }
+    void enforceQuota(ExternalApiQuotaService quota) {
+        http.setInterceptors(java.util.List.of(new ProviderQuotaInterceptor(quota)));
+    }
 
     /** A caller-ordered batch with geometry, at most six legs. No provider response is persisted. */
     public List<Map<String, Object>> legs(List<Map<String, Object>> points, String key) {

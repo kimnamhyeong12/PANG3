@@ -72,6 +72,7 @@ final class WalkingCandidatePlanner {
                     offset = end;
                 }
             } catch (Exception error) {
+                ExternalApiQuotaException.rethrow(error);
                 if (error instanceof InterruptedException) Thread.currentThread().interrupt();
                 if (best == null) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                         "도보 경로최적화를 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.");

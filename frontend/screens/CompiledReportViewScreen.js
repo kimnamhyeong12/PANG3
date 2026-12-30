@@ -1,7 +1,7 @@
 import useLiveRevision from '../utils/useLiveRevision';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { WebView } from '../components/MeteredMapWebView';
 import { Ionicons } from '@expo/vector-icons';
 import { EmptyState, ScreenHeader, SecondaryButton } from '../components/ui';
 import { showAlert } from '../components/CustomAlert';

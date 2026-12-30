@@ -24,6 +24,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Service
 public class AdminDongService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private ExternalApiQuotaService providerQuota;
     private final String key;
     private final HttpClient http;
     private final ObjectMapper json = new ObjectMapper();
@@ -111,6 +113,7 @@ public class AdminDongService {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(4))
                     .header("Authorization", "KakaoAK " + key).GET().build();
+            if(providerQuota!=null)providerQuota.reserve(request.uri());
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             return response.statusCode() == 200 ? json.readTree(response.body()) : null;
         } catch (InterruptedException ex) {

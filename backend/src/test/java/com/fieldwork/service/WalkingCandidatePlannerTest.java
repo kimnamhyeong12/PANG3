@@ -87,4 +87,14 @@ class WalkingCandidatePlannerTest {
         assertEquals(502, error.getStatusCode().value()); assertNull(error.getCause());
         assertFalse(error.toString().contains("private-provider-body"));
     }
+    @Test void quotaExhaustionAfterACompleteCandidateIsNotHiddenAsAPartialSuccess() {
+        Provider p=new Provider((a,b)->Math.abs(a-b)*100) {
+            @Override public List<Map<String,Object>> legs(List<Map<String,Object>> points,String key) {
+                if(!calls.isEmpty())throw new ExternalApiQuotaException("walk",java.time.Instant.now().plusSeconds(60));
+                return super.legs(points,key);
+            }
+        };
+        assertThrows(ExternalApiQuotaException.class,()->run(p,4,null,-1));
+        assertEquals(1,p.calls.size());
+    }
 }

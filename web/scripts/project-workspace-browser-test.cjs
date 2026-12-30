@@ -22,6 +22,7 @@ const output=path.resolve(__dirname,'../../output/project-workspace-2026-11-02')
  await context.route('**/api/**',async route=>{
   const req=route.request(),u=new URL(req.url()),p=u.pathname,m=req.method();if(!p.startsWith('/api/'))return route.continue();reads.push(p);
   const json=(v,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(v)});
+  if(p==='/api/maps/usage/permit')return json({allowed:true,units:req.postDataJSON().units,validUntil:'2099-01-01T00:00:00Z'});
   if(p==='/api/billing/play/status')return json({enforced:false,canUseBusiness:true,groupAccess:true});
   if(/^\/api\/local-reports\/compiled\/\d+\/map\/\d+$/.test(p))return route.fulfill({contentType:'image/jpeg',body:image});
   if(p==='/api/auth/refresh')return json({...user,accessToken:'fixture',expiresAt:'2099-01-01T00:00:00Z'});if(p==='/api/sync/me')return json(user);

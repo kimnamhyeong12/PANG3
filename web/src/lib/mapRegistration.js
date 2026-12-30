@@ -1,6 +1,6 @@
 import { gps } from 'exifr';
 import { usablePhotoCoordinates } from './photoValidation.js';
-import { loadKakaoMaps } from './kakaoLoader.js';
+import { api } from '../api/client.js';
 export const koreaDay = (now = new Date()) => new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
 export const taskTypes = ['점검', '공사', '안전', '환경', '민원'];
 export const applicationStatus = { PENDING: '접수', REVIEWING: '검토 중', NEEDS_INFO: '보완 요청', APPROVED: '승인', REJECTED: '반려' };
@@ -15,22 +15,14 @@ export async function readOriginalPhoto(file) {
   return { file, ...coords };
 }
 export async function addressAt(point) {
-  const k = await loadKakaoMaps();
-  return new Promise(resolve => {
-    const timer = setTimeout(() => resolve(''), 8000);
-    new k.maps.services.Geocoder().coord2Address(point.lng, point.lat, rows => { clearTimeout(timer); resolve(rows?.[0]?.road_address?.address_name || rows?.[0]?.address?.address_name || ''); });
-  });
+  const data=await api.get('/api/maps/local/geo/coord2address.json',{x:point.lng,y:point.lat},{timeoutMs:8000});
+  return data.documents?.[0]?.road_address?.address_name || data.documents?.[0]?.address?.address_name || '';
 }
 export async function regionAt(point) {
-  const k = await loadKakaoMaps();
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(Error('행정구역을 확인하지 못했습니다. 다시 시도해 주세요.')), 8000);
-    new k.maps.services.Geocoder().coord2RegionCode(point.lng, point.lat, rows => {
-      clearTimeout(timer); const r = rows?.find(v => v.region_type === 'H') || rows?.[0];
-      if (!r) return reject(Error('행정구역을 확인하지 못했습니다. 다시 시도해 주세요.'));
-      resolve({ sido: r.region_1depth_name, sigungu: r.region_2depth_name, adminDong: r.region_3depth_name });
-    });
-  });
+  const data=await api.get('/api/maps/local/geo/coord2regioncode.json',{x:point.lng,y:point.lat},{timeoutMs:8000});
+  const r=data.documents?.find(v=>v.region_type==='H') || data.documents?.[0];
+  if(!r)throw Error('행정구역을 확인하지 못했습니다. 다시 시도해 주세요.');
+  return {sido:r.region_1depth_name,sigungu:r.region_2depth_name,adminDong:r.region_3depth_name};
 }
 export function facilityRegion(feature, group, user, personal) {
   const p = feature?.properties || {}, parts = String(p.adm_nm || p.adm_name || p.name || '').trim().split(/\s+/).filter(Boolean);

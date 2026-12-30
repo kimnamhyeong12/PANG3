@@ -136,7 +136,7 @@ async function settle(){for(let i=0;i<12;i++)await Promise.resolve();}
   let finishes=0,backScripts=[];
   const guide=hooks('components/OnboardingGuide.js',{
     'react-native-safe-area-context':{SafeAreaProvider:'SafeAreaProvider',SafeAreaView:'SafeAreaView'},
-    'react-native-webview':{WebView:'WebView'},'./onboarding/document':{createGuideDocument:reduced=>`guide-motion-${reduced}`},
+    '../components/MeteredMapWebView':{WebView:'WebView'},'./onboarding/document':{createGuideDocument:reduced=>`guide-motion-${reduced}`},
   },{onFinish:()=>finishes++});
   await settle();guide.render();const web=guide.one('WebView');
   assert.ok(web.props.source.html.endsWith('true'));assert.equal(web.props.domStorageEnabled,false);

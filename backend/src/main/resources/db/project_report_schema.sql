@@ -105,3 +105,16 @@ CREATE TABLE IF NOT EXISTS subscription_access_grants (
  expires_at timestamptz NOT NULL,
  reason varchar(255) NOT NULL
 );
+
+-- Global provider admission counters survive restarts and are never tied to an account.
+CREATE TABLE IF NOT EXISTS external_api_usage (
+ bucket varchar(200) PRIMARY KEY,
+ used bigint NOT NULL DEFAULT 0 CHECK (used >= 0)
+);
+INSERT INTO external_api_usage(bucket,used) VALUES('kakao:1416343:gate',0) ON CONFLICT DO NOTHING;
+-- Existing console usage on 2026-12-30: month 688, day <=14; reserve extra headroom.
+INSERT INTO external_api_usage(bucket,used) VALUES('kakao:1416343:month:2026-12',10000) ON CONFLICT DO NOTHING;
+INSERT INTO external_api_usage(bucket,used)
+SELECT 'kakao:1416343:day:2026-12-30:' || product,100
+FROM unnest(ARRAY['walk','car','car-destinations','car-origins','address','region','reverse','keyword','map-web','map-native','navigation']) AS product
+ON CONFLICT DO NOTHING;

@@ -34,6 +34,7 @@ async function until(fn) { for (let i = 0; i < 80; i++) { if (await fn()) return
         const req = route.request(), u = new URL(req.url()), p = u.pathname;
         if (!p.startsWith('/api/') || !['localhost', '127.0.0.1'].includes(u.hostname)) return route.continue();
         const json = data => route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) });
+        if(p==='/api/maps/usage/permit')return json({allowed:true,units:req.postDataJSON().units,validUntil:'2099-01-01T00:00:00Z'});
         if (p === '/api/billing/play/status') return json({ enforced: true, state: 'SUBSCRIBED', canUseBusiness: true, groupAccess: true });
         if (p === '/api/auth/refresh') return json({ ...profile, accessToken: 'fixture', expiresAt: '2099-01-01T00:00:00Z' });
         if (p === '/api/groups/user/1') return json([{ groupId: 7, groupName: '검증 그룹', personal: false }]);

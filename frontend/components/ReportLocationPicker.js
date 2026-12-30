@@ -2,7 +2,7 @@ import { mapWebViewSecurity } from '../utils/webViewSecurity';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
+import { WebView } from '../components/MeteredMapWebView';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { ScreenHeader, PrimaryButton } from './ui';

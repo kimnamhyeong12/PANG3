@@ -7,7 +7,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import Constants from 'expo-constants';
-import { WebView } from 'react-native-webview';
+import { WebView } from '../components/MeteredMapWebView';
 import { File } from 'expo-file-system';
 import { ScreenHeader, PrimaryButton, SecondaryButton } from '../components/ui';
 import * as DocumentPicker from 'expo-document-picker';

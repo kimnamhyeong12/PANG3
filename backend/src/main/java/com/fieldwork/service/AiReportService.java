@@ -20,6 +20,8 @@ import java.util.concurrent.TimeUnit;
 
 @Service
 public class AiReportService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private ExternalApiQuotaService providerQuota;
 
     private final FieldworkProperties properties;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -140,7 +142,7 @@ public class AiReportService {
             factory.setConnectTimeout(java.time.Duration.ofSeconds(3));
             factory.setReadTimeout(java.time.Duration.ofSeconds(3));
             var http = new org.springframework.web.client.RestTemplate(factory);
-            http.setInterceptors(List.of(new ProviderQuotaInterceptor()));
+            http.setInterceptors(List.of(new ProviderQuotaInterceptor(providerQuota)));
             var headers = new org.springframework.http.HttpHeaders();
             headers.set("Authorization", "KakaoAK " + kakaoRestApiKey);
             var response = http.exchange("https://dapi.kakao.com/v2/local/geo/coord2address.json?x=" + lng.doubleValue() + "&y=" + lat.doubleValue(),

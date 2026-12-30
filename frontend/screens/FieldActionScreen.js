@@ -29,7 +29,7 @@ import { cleanReportName } from '../utils/reportName';
 
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { WebView } from 'react-native-webview';
+import { WebView } from '../components/MeteredMapWebView';
 import { captureRef } from 'react-native-view-shot';
 
 import {

@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc(print = org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint.NONE)
 class ReleaseAuthIntegrationTest {
     @Configuration @EnableAutoConfiguration @EntityScan("com.fieldwork.entity") @EnableJpaRepositories("com.fieldwork.repository")
-    @Import({SecurityConfig.class, CorsConfig.class, SecurityExceptionHandler.class, ApiExceptionHandler.class,
+    @Import({ExternalApiQuotaService.class, ExternalApiQuotaController.class, SecurityConfig.class, CorsConfig.class, SecurityExceptionHandler.class, ApiExceptionHandler.class,
         AuthController.class, AccountEmailController.class, UserController.class, FileController.class,
         GroupController.class, GroupReportController.class, LocationController.class, TaskController.class,
         NotificationController.class, TaskProgressController.class, AuthService.class, AccountDataErasureService.class, AuthSessionService.class, VisitDurationCache.class,

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { WebView } from '../components/MeteredMapWebView';
 import { apiFetch } from '../utils/auth';
 import { API_BASE_URL } from '../utils/api';
 import { registerLocalReportHost } from '../utils/localReports';

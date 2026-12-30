@@ -38,6 +38,14 @@ function mockChangeStream() {
 async function fixture(route) {
   const req = route.request(), u = new URL(req.url()), p = u.pathname, method = req.method(); if (!p.startsWith('/api/') || !['127.0.0.1', 'localhost'].includes(u.hostname)) return route.continue(); state.apiCalls.push({ p, method });
   const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  if(p==='/api/maps/usage/permit')return json({allowed:true,units:req.postDataJSON().units,validUntil:'2099-01-01T00:00:00Z'});
+  if(p.startsWith('/api/maps/local/')) {
+    let documents=[];
+    if(p.includes('keyword') && u.searchParams.get('query')!=='없는결과')documents=[{id:'qa-place',place_name:'검증 방문지',road_address_name:'부산 사하구 하단동',address_name:'부산 사하구 하단동',x:'128.966',y:'35.106'}];
+    if(p.includes('coord2address'))documents=[{road_address:{address_name:'부산 사하구 하단동 검증 주소'}}];
+    if(p.includes('coord2regioncode'))documents=[{region_type:'H',region_1depth_name:'부산광역시',region_2depth_name:'사하구',region_3depth_name:'하단1동'}];
+    return json({documents,meta:{is_end:true}});
+  }
   if (p === '/api/billing/play/status') return json({ enforced: true, state: 'SUBSCRIBED', canUseBusiness: true, groupAccess: true });
   if (p === '/api/auth/refresh') return json({ ...user, accessToken: 'local-test-only', expiresAt: '2099-01-01T00:00:00Z' });
   if (p === '/api/sync/me') return json(user);

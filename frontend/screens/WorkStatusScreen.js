@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { WebView } from '../components/MeteredMapWebView';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/design';
 import { ScreenHeader } from '../components/ui';

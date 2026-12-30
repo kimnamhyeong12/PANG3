@@ -25,6 +25,10 @@ public class KakaoLocalService {
         this(configuredClient(), key.isBlank() ? envKey : key);
     }
     KakaoLocalService(RestTemplate rest, String key) { this.rest=rest; this.key=key; }
+    @org.springframework.beans.factory.annotation.Autowired
+    void enforceQuota(ExternalApiQuotaService quota) {
+        rest.setInterceptors(java.util.List.of(new ProviderQuotaInterceptor(quota)));
+    }
     private static RestTemplate configuredClient() {
         var factory=new SimpleClientHttpRequestFactory(); factory.setConnectTimeout(3000); factory.setReadTimeout(5000);
         return new RestTemplate(factory);

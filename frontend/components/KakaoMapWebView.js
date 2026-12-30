@@ -15,7 +15,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { WebView } from "react-native-webview";
+import { WebView } from "../components/MeteredMapWebView";
 import { showAlert } from './CustomAlert';
 
 

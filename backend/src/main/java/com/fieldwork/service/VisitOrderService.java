@@ -19,6 +19,11 @@ public class VisitOrderService {
     @Value("${kakao.rest-api-key}") private String key;
     private VisitDurationCache durationCache = new VisitDurationCache();
     @org.springframework.beans.factory.annotation.Autowired
+    void enforceQuota(ExternalApiQuotaService quota) {
+        client.setInterceptors(java.util.List.of(new ProviderQuotaInterceptor(quota)));
+        walkingClient.enforceQuota(quota);
+    }
+    @org.springframework.beans.factory.annotation.Autowired
     public VisitOrderService(VisitDurationCache durationCache) { this(); this.durationCache = durationCache; }
     public VisitOrderService() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
@@ -76,6 +81,7 @@ public class VisitOrderService {
             costs=new VisitDurationMatrix(client,walkingClient,workers,durationCache)
                 .collect(start,pending,home,mode,providerKey,owner,cacheScope,guidanceStart);
         } catch(RuntimeException error) {
+            ExternalApiQuotaException.rethrow(error);
             basis="distance";
             notice="이동시간 비교를 사용할 수 없어 거리 기준으로 추천합니다.";
             List<Map<String,Object>> points=new ArrayList<>();points.add(start);points.addAll(pending);if(home!=null)points.add(home);

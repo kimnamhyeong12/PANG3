@@ -1,6 +1,8 @@
 import React from 'react';
 import { requireNativeViewManager, requireOptionalNativeModule } from 'expo-modules-core';
 import { Platform, View } from 'react-native';
+import { reserveProviderUsage } from '../../utils/providerUsage';
+import { useProviderAdmission } from '../../utils/useProviderAdmission';
 
 const nativeModule = Platform.OS === 'android'
   ? requireOptionalNativeModule('KakaoNavigation')
@@ -42,7 +44,10 @@ export async function readFacilityOriginalPhoto(uri) {
 const NativeWalkingMap = nativeModule?.isWalkingMapAvailable
   ? requireNativeViewManager('KakaoNavigation', 'KakaoWalkingMap') : null;
 export const isWalkingMapAvailable = () => Boolean(NativeWalkingMap);
-export function KakaoWalkingMapView(props) { return NativeWalkingMap ? <NativeWalkingMap {...props} /> : null; }
+export function KakaoWalkingMapView(props) {
+  const state=useProviderAdmission('map-native','walking-map',1,props.onError);
+  return NativeWalkingMap && state?.grant ? <NativeWalkingMap {...props}/>:null;
+}
 
 export async function saveReportToDownloads(uri, filename) {
   if (!nativeModule?.saveReportToDownloads) throw new Error('다운로드 폴더 저장 기능이 포함된 Android 앱으로 업데이트해 주세요.');
@@ -66,6 +71,7 @@ export async function openReportFile(uri) {
 
 export async function previewSdkRoute(request) {
   if (!nativeModule?.previewRoute) throw new Error('SDK 경로 미리보기가 포함된 Android 앱으로 업데이트해 주세요.');
+  await reserveProviderUsage('navigation',1);
   return nativeModule.previewRoute(request);
 }
 export function isSdkPreviewAvailable(id) { return Boolean(id && nativeModule?.isPreviewAvailable?.(id)); }
@@ -87,7 +93,10 @@ export function showNativeRouteNotification(title, body) {
 export function stopNativeRouteNotification() { nativeModule?.stopRouteNotification?.(); }
 
 export function KakaoNavigationView(props) {
-  return NativeNavigationView
-    ? <NativeNavigationView {...props} />
+  const identity=JSON.stringify(props.destination || {});
+  const state=useProviderAdmission('navigation',identity,2,props.onError);
+  const nearby=useProviderAdmission('navigation',`${identity}:${props.nearbyCategory}`,1,props.onNearbyError,Boolean(props.nearbyCategory));
+  return NativeNavigationView && state?.grant
+    ? <NativeNavigationView key={identity} {...props} nearbyCategory={nearby?.grant?props.nearbyCategory:null} />
     : <View {...props} />;
 }
