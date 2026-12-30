@@ -32,6 +32,8 @@ services:
       - ./ai/uploads:/app/ai/uploads
     environment:
       # AWS 금고(SSM)에서 데이터를 가져오도록 설정
+      # Free distribution keeps authentication and provider quotas, without purchase gates.
+      - FIELDWORK_RELEASE_FREE=true
       - SPRING_CONFIG_IMPORT=aws-parameterstore:/sahagu/
       - AWS_REGION=ap-northeast-2
       # Optional keys must stay absent when not configured, preserving SSM values.

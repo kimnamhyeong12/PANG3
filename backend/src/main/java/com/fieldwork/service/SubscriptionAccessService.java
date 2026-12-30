@@ -37,15 +37,22 @@ public class SubscriptionAccessService {
         this.environment=environment; this.sql=sql; this.users=users; this.play=play;
         this.transactions=new TransactionTemplate(manager); this.clock=clock;
     }
-    public boolean enforced() { return globalEnforced() || !environment.getProperty("SUBSCRIPTION_ACCESS_TEST_USERS","").isBlank(); }
+    public boolean freeRelease() { return environment.getProperty("fieldwork.release.free",Boolean.class,false); }
+    public boolean enforced() { return !freeRelease() && (globalEnforced() || !environment.getProperty("SUBSCRIPTION_ACCESS_TEST_USERS","").isBlank()); }
     private boolean globalEnforced() { return environment.getProperty("SUBSCRIPTION_ACCESS_ENFORCED",Boolean.class,true); }
     private boolean applies(Long userId) {
+        if (freeRelease()) return false;
         return globalEnforced() || java.util.Arrays.stream(environment.getProperty("SUBSCRIPTION_ACCESS_TEST_USERS","").split(","))
                 .anyMatch(value -> value.trim().equals(userId.toString()));
     }
     public record Status(boolean enforced, String state, boolean canUseBusiness, boolean groupAccess,
                          String trialEndsAt, int visitsUsed, int reportsUsed, int visitsRemaining, int reportsRemaining) {}
     public Status status(Long userId) {
+        if (freeRelease()) {
+            var user=users.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+            if ("DELETED".equals(user.getRole())) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+            return new Status(false,"FREE",true,true,"",0,0,0,0);
+        }
         if (!applies(userId)) return new Status(false,"UNRESTRICTED",true,true,"",0,0,7,7);
         var user=users.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         if ("DELETED".equals(user.getRole())) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
@@ -97,6 +104,7 @@ public class SubscriptionAccessService {
                         Long.class,userId,Timestamp.from(now),Timestamp.from(now.minusSeconds(300)))>0;
     }
     public Map<String,Object> verifyAndStore(Long userId,String token) {
+        if (freeRelease()) throw new ResponseStatusException(HttpStatus.GONE,"현재 무료 버전에서는 구매를 받지 않습니다.");
         Map<String,Object> verified=play.verify(userId,token);
         transactions.executeWithoutResult(tx -> {
             var user=users.findProfileForUpdate(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));

@@ -50,21 +50,25 @@ const base = process.env.REVIEW_QA_URL || 'http://127.0.0.1:15180';
     assert.match(await workspace().innerText(), /내 개인 업무/);
     expired = true;
     await page.reload();
-    await page.getByRole('heading', { name: '7일 체험이 종료됐어요' }).waitFor();
-    assert.equal(await workspace().count(), 0);
-    const output = path.resolve(__dirname, '../../output/subscription-layout');
+    await workspace().waitFor();
+    assert.equal(await page.getByRole('heading', { name: '7일 체험이 종료됐어요' }).count(), 0);
+    await page.goto(base + '/subscription');
+    await page.waitForURL('**/dashboard');
+    await workspace().waitFor();
+    const output = path.resolve(__dirname, '../../output/free-release-layout');
     fs.mkdirSync(output, { recursive: true });
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: 1000 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-      assert.ok((await page.getByRole('button', { name: '구독 상태 다시 확인' }).boundingBox()).height >= 44);
-      await page.screenshot({ path: path.join(output, `subscription-${width}.png`), fullPage: true });
+      assert.equal(await page.getByText('구독 상태 다시 확인', { exact: true }).count(), 0);
+      await page.screenshot({ path: path.join(output, `free-${width}.png`), fullPage: true });
     }
-    await page.getByRole('button', { name: '다른 계정으로 로그인' }).click();
+    await page.setViewportSize({ width:1440, height:1000 });
+    await page.getByRole('button', { name: '로그아웃', exact:true }).click();
     await page.waitForURL('**/login');
     await page.getByRole('heading', { name: '로그인', exact: true }).waitFor();
     assert.deepEqual(errors, []);
-    console.log('PASS automatic entry, saved workspace, old bookmark, account separation, removed group, subscription gate');
+    console.log('PASS automatic entry, saved workspace, old bookmark, account separation, removed group, free access after legacy trial expiry and old subscription bookmark redirect');
     await context.close();
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

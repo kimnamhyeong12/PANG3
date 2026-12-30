@@ -7,6 +7,6 @@ export const SUPPORT_FAQ = [
   { id: 'notification', category: '계정·알림', question: '업무 알림이 오지 않아요.', answer: '설정의 업무 알림을 켜고 휴대폰 설정에서도 앱 알림을 허용해 주세요. 방해 금지 모드나 배터리 절약 설정에 따라 알림이 늦어질 수 있어요. 앱 정보 → 권한 설정에서 알림 허용 상태를 확인할 수 있어요.' },
   { id: 'account', category: '계정·알림', question: '계정 정보 변경이나 탈퇴는 어디에서 하나요?', answer: '설정 상단 프로필의 관리에서 본인 확인 후 계정 정보를 관리할 수 있어요. 계정 탈퇴는 설정 하단에서 진행할 수 있어요. 계정 이용에 문제가 있으면 문의하기로 상황을 알려 주세요. 비밀번호나 인증번호는 보내지 마세요.' },
 ];
-export const INQUIRY_TYPES = ['이용 방법', '오류 신고', '계정', '결제·환불', '대량 데이터 등록 요청', '기타'];
+export const INQUIRY_TYPES = ['이용 방법', '오류 신고', '계정', '대량 데이터 등록 요청', '기타'];
 export const EMAIL_DOMAINS = ['naver.com', 'gmail.com', 'daum.net', 'hanmail.net', 'nate.com', 'outlook.com', 'icloud.com'];
 export const PRIVACY_NOTICE_VERSION = 'support-2026-10-29-v1';

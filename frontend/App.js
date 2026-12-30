@@ -20,7 +20,6 @@ import { API_BASE_URL } from './utils/api';
 
 import AppErrorBoundary from './components/AppErrorBoundary';
 import AppGuideHost from './components/AppGuideHost';
-import SubscriptionIntroHost from './components/SubscriptionIntroHost';
 import LocalReportHost from './components/LocalReportHost';
 import { CustomAlertHost, showAlert } from './components/CustomAlert';
 import { colors } from './constants/design';
@@ -1097,7 +1096,6 @@ function AppContent({ onShowGuide }) {
     <CustomAlertHost />
   </SafeAreaView></SafeAreaProvider>;
   return (
-    <SubscriptionIntroHost userId={user?.userId} accountControls={screen === 'settings'} onOpenSettings={() => go('settings')} onAccessBlocked={stopGuidanceForAccess}>{onShowSubscription => (
     <SafeAreaProvider>
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View
@@ -1438,7 +1436,6 @@ function AppContent({ onShowGuide }) {
               user={user}
               activeGroup={activeGroup}
               onShowGuide={onShowGuide}
-              onShowSubscription={onShowSubscription}
               onBack={() => goBack('mapDirect')}
               onUpdatedUser={setUser}
               onLogout={handleLogout}
@@ -1673,7 +1670,6 @@ function AppContent({ onShowGuide }) {
       </View>
     </SafeAreaView>
     </SafeAreaProvider>
-    )}</SubscriptionIntroHost>
   );
 }
 

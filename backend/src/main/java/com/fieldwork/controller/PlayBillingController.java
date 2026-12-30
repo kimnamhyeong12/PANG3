@@ -13,7 +13,10 @@ public class PlayBillingController {
     public PlayBillingController(PlayBillingService billing, com.fieldwork.service.SubscriptionAccessService access) {
         this.billing = billing; this.access=access;
     }
-    @GetMapping("/config") public Map<String, Object> config() { return billing.config(CurrentUser.id()); }
+    @GetMapping("/config") public Map<String, Object> config() {
+        if (access.freeRelease()) return Map.of("ready",false,"mode","FREE");
+        return billing.config(CurrentUser.id());
+    }
     @GetMapping("/status") public com.fieldwork.service.SubscriptionAccessService.Status status() { return access.status(CurrentUser.id()); }
     public record VerifyRequest(String purchaseToken) {}
     @PostMapping("/verify") public Map<String, Object> verify(@RequestBody VerifyRequest request) {

@@ -3,7 +3,7 @@
     "name": "핀워크",
     "slug": "pinwork",
     "scheme": "pang3",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "icon": "./assets/pinwork/icon.png",
     "orientation": "portrait",
     "platforms": [
@@ -12,7 +12,7 @@
       "web"
     ],
     "android": {
-      "versionCode": 11,
+      "versionCode": 12,
       "adaptiveIcon": {
         "foregroundImage": "./assets/pinwork/adaptive-foreground.png",
         "backgroundColor": "#2F6FED"
@@ -59,14 +59,6 @@
       ]
     },
     "plugins": [
-      [
-        "expo-iap",
-        {
-          "android": {
-            "store": "play"
-          }
-        }
-      ],
       "expo-notifications",
       [
         "expo-speech-recognition",

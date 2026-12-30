@@ -19,7 +19,7 @@ import { checkNotificationPermission, requestNotificationPermission, getTaskNoti
 
 export { REGIONS, DISTRICTS_BY_REGION } from '../utils/workRegion';
 
-export default function SettingsScreen({ user, onBack, onUpdatedUser, onLogout, onDeleteAccount, onShowGuide, onShowSubscription }) {
+export default function SettingsScreen({ user, onBack, onUpdatedUser, onLogout, onDeleteAccount, onShowGuide }) {
   const liveRevision = useLiveRevision(['preferences']);
   const [supportSending, setSupportSending] = useState(false);
   const [gate, setGate] = useState(false), [password, setPassword] = useState(''), [credential, setCredential] = useState('');
@@ -61,7 +61,7 @@ export default function SettingsScreen({ user, onBack, onUpdatedUser, onLogout, 
     <Text style={styles.sectionLabel}>알림</Text>
     <View style={styles.card}><View style={styles.row}><Ionicons name="notifications-outline" size={21} color={colors.primary} /><Text style={styles.rowText}>업무 알림</Text>{enabled === null ? <View style={{ width: 52, height: 32 }} accessibilityLabel="알림 설정 불러오는 중" /> : <Switch value={enabled} disabled={notificationBusy} onValueChange={toggleNotifications} thumbColor={colors.primary} trackColor={{ true: '#B9D9FF', false: '#DFE8F4' }} />}</View></View>
     <Text style={styles.sectionLabel}>서비스 안내</Text>
-    <View style={styles.card}>{row('card-outline', '구독 안내', onShowSubscription)}{row('book-outline', '앱 사용 가이드 다시 보기', onShowGuide)}{row('megaphone-outline', '공지사항', () => setDetail('notice'))}{row('help-circle-outline', '고객센터', () => setDetail('support'))}{row('information-circle-outline', '앱 정보', () => setDetail('version'))}</View>
+    <View style={styles.card}>{row('book-outline', '앱 사용 가이드 다시 보기', onShowGuide)}{row('megaphone-outline', '공지사항', () => setDetail('notice'))}{row('help-circle-outline', '고객센터', () => setDetail('support'))}{row('information-circle-outline', '앱 정보', () => setDetail('version'))}</View>
     <View style={styles.card}>{row('log-out-outline', '로그아웃', () => showAlert('로그아웃', '현재 계정에서 로그아웃할까요?', [{ text: '취소' }, { text: '로그아웃', onPress: onLogout }]))}{row('person-remove-outline', '계정 탈퇴', () => setDeleteOpen(true), true)}</View>
   </ScrollView>
   <Modal visible={gate || deleteOpen} transparent animationType="fade" onRequestClose={() => { if (!busy) { closeGate(); setDeleteOpen(false); setDeletePassword(''); } }}>
@@ -69,7 +69,7 @@ export default function SettingsScreen({ user, onBack, onUpdatedUser, onLogout, 
       <TouchableOpacity style={StyleSheet.absoluteFill} accessibilityLabel="계정 확인 닫기" onPress={() => { if (!busy) { closeGate(); setDeleteOpen(false); setDeletePassword(''); } }} />
       <View style={styles.sheet}>
         <Text style={styles.sheetTitle}>{deleteOpen ? '계정 탈퇴' : '본인 확인'}</Text>
-        <Text style={styles.help}>{deleteOpen ? '탈퇴하면 본인이 작성한 개인·그룹 방문지, 사진, 기록과 보고서가 삭제되며 복구할 수 없습니다. 공유 보고서에 포함된 본인 기록도 제거됩니다. Google Play 구독은 별도로 해지해 주세요.' : '비밀번호 또는 연결된 소셜 계정으로 인증해 주세요.'}</Text>
+        <Text style={styles.help}>{deleteOpen ? '탈퇴하면 본인이 작성한 개인·그룹 방문지, 사진, 기록과 보고서가 삭제되며 복구할 수 없습니다. 공유 보고서에 포함된 본인 기록도 제거됩니다.' : '비밀번호 또는 연결된 소셜 계정으로 인증해 주세요.'}</Text>
         {user.passwordLoginEnabled !== false && <TextInput style={styles.input} placeholderTextColor={colors.textSoft} value={deleteOpen ? deletePassword : password} onChangeText={deleteOpen ? setDeletePassword : setPassword} secureTextEntry editable={!busy} placeholder="현재 비밀번호" />}
         <SocialAuthButtons mode="verify" disabled={busy} onVerified={token => {
           if (deleteOpen) setDeletePassword(token);
