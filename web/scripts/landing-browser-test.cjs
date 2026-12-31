@@ -87,7 +87,7 @@ fs.mkdirSync(out, { recursive: true });
     await page.waitForURL('**/help');
     await page.getByRole('heading', { name: '고객센터', exact: true }).waitFor();
     await page.locator('summary').filter({ hasText: '무료로 이용할 수 있나요?' }).click();
-    await page.getByText(/현재 핀워크는 구독 없이 무료로 이용할 수 있어요/).waitFor();
+    await page.getByText(/핀워크는 무료로 이용할 수 있어요/).waitFor();
     await page.getByText(/지도·검색·길 안내는 전체 이용량 한도에 도달하면 잠시 제한/).waitFor();
     await page.getByRole('tab', { name: '앱 문제 해결', exact: true }).click();
     await page.locator('summary').filter({ hasText: '현재 위치가 나오지 않거나 정확하지 않아요.' }).waitFor();
